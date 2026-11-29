@@ -1111,7 +1111,7 @@ pub mod pallet {
         SettlementNotPending,
         /// Settlement is not executed.
         SettlementNotExecuted,
-        /// Settlement has executed and can no longer be reverted.
+        /// Settlement has been executed or finalized and can no longer be reverted.
         SettlementAlreadyExecuted,
         /// DART curve-tree parameters have not been initialized.
         CurveTreeParametersNotSet,
@@ -1992,7 +1992,6 @@ pub mod pallet {
         /// * `SettlementNotFound` if the settlement is not found.
         /// * `SettlementNotPending` if the settlement is not pending.
         /// * `LegNotFound` if the leg is not found in the settlement.
-        /// * `AlreadyRejected` if the sender has already rejected the leg.
         /// * `AlreadyFinalized` if the sender has already finalized the leg.
         /// * `InvalidAffirmationStatusTransition` if the sender has already affirmed or the status
         ///   transition is otherwise invalid.
@@ -2023,7 +2022,6 @@ pub mod pallet {
         /// * `SettlementNotFound` if the settlement is not found.
         /// * `SettlementNotPending` if the settlement is not pending.
         /// * `LegNotFound` if the leg is not found in the settlement.
-        /// * `AlreadyRejected` if the receiver has already rejected the leg.
         /// * `AlreadyFinalized` if the receiver has already finalized the leg.
         /// * `InvalidAffirmationStatusTransition` if the receiver has already affirmed or the
         ///   status transition is otherwise invalid.
@@ -2103,7 +2101,6 @@ pub mod pallet {
         /// * `SettlementNotFound` if the settlement is not found.
         /// * `SettlementNotExecuted` if the settlement has not been executed.
         /// * `LegNotFound` if the leg is not found in the settlement.
-        /// * `AlreadyRejected` if the sender has already rejected the leg.
         /// * `AlreadyFinalized` if the sender has already finalized the leg.
         /// * `InvalidAffirmationStatusTransition` if the leg is still pending or the status
         ///   transition is otherwise invalid.
@@ -2141,9 +2138,10 @@ pub mod pallet {
         /// * `NullifierAlreadyUsed` if the account state nullifier has already been used.
         /// * `CurveTreeRootNotFound` if the account curve-tree root is missing or expired.
         /// * `SettlementNotFound` if the settlement is not found.
-        /// * `SettlementAlreadyExecuted` if the settlement has already been executed.
+        /// * `SettlementAlreadyExecuted` if the settlement is no longer pending or rejected: it has
+        ///   been executed, or it has been finalized (including a rejected settlement whose
+        ///   remaining parties have all finalized).
         /// * `LegNotFound` if the leg is not found in the settlement.
-        /// * `AlreadyRejected` if the sender has already rejected the leg.
         /// * `AlreadyFinalized` if the sender has already finalized the leg.
         /// * `InvalidAffirmationStatusTransition` if the sender has not affirmed the leg or the
         ///   status transition is otherwise invalid.
@@ -2181,9 +2179,10 @@ pub mod pallet {
         /// * `NullifierAlreadyUsed` if the account state nullifier has already been used.
         /// * `CurveTreeRootNotFound` if the account curve-tree root is missing or expired.
         /// * `SettlementNotFound` if the settlement is not found.
-        /// * `SettlementAlreadyExecuted` if the settlement has already been executed.
+        /// * `SettlementAlreadyExecuted` if the settlement is no longer pending or rejected: it has
+        ///   been executed, or it has been finalized (including a rejected settlement whose
+        ///   remaining parties have all finalized).
         /// * `LegNotFound` if the leg is not found in the settlement.
-        /// * `AlreadyRejected` if the receiver has already rejected the leg.
         /// * `AlreadyFinalized` if the receiver has already finalized the leg.
         /// * `InvalidAffirmationStatusTransition` if the receiver has not affirmed the leg or the
         ///   status transition is otherwise invalid.
@@ -2223,7 +2222,6 @@ pub mod pallet {
         /// * `SettlementNotFound` if the settlement is not found.
         /// * `SettlementNotExecuted` if the settlement has not been executed.
         /// * `LegNotFound` if the leg is not found in the settlement.
-        /// * `AlreadyRejected` if the receiver has already rejected the leg.
         /// * `AlreadyFinalized` if the receiver has already finalized the leg.
         /// * `InvalidAffirmationStatusTransition` if the receiver has not affirmed the leg or the
         ///   status transition is otherwise invalid.
@@ -2273,7 +2271,7 @@ pub mod pallet {
         /// * `CurveTreeError` if a leg's mediator count cannot be derived.
         /// * `NullifierAlreadyUsed` if an included affirmation's account state nullifier has
         ///   already been used.
-        /// * `SettlementNotPending`, `LegNotFound`, `AlreadyRejected`, `AlreadyFinalized`,
+        /// * `SettlementNotPending`, `LegNotFound`, `AlreadyFinalized`,
         ///   `InvalidAffirmationStatusTransition`, or `NoPendingAffirmations` if an included
         ///   sender/receiver affirmation is invalid.
         /// * `InvalidProof` if the settlement or an included affirmation proof is invalid.
@@ -2629,7 +2627,6 @@ pub mod pallet {
         /// * `SettlementNotFound` if the settlement is not found.
         /// * `SettlementNotPending` if the settlement is not pending.
         /// * `LegNotFound` if the leg is not found in the settlement.
-        /// * `AlreadyRejected` if the sender has already rejected the leg.
         /// * `AlreadyFinalized` if the sender has already finalized the leg.
         /// * `InvalidAffirmationStatusTransition` if the sender has already affirmed or the status
         ///   transition is otherwise invalid.
@@ -2676,7 +2673,6 @@ pub mod pallet {
         /// * `SettlementNotFound` if the settlement is not found.
         /// * `SettlementNotPending` if the settlement is not pending.
         /// * `LegNotFound` if the leg is not found in the settlement.
-        /// * `AlreadyRejected` if the receiver has already rejected the leg.
         /// * `AlreadyFinalized` if the receiver has already finalized the leg.
         /// * `InvalidAffirmationStatusTransition` if the receiver has already affirmed or the
         ///   status transition is otherwise invalid.
