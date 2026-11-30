@@ -3745,6 +3745,13 @@ impl<T: AssetConfig> Pallet<T> {
         Ok(())
     }
 
+    /// Returns an upper bound of the weight [`Self::asset_transfer_report`] can consume from its
+    /// weight meter.
+    pub fn asset_transfer_report_max_metered_weight() -> Weight {
+        Statistics::<T>::max_transfer_restrictions_weight()
+            .saturating_add(T::ComplianceManager::max_compliance_weight())
+    }
+
     /// Returns a vector containing all errors for the transfer. An empty vec means there's no error.
     pub fn asset_transfer_report(
         sender: &AssetHolder,
@@ -4271,6 +4278,12 @@ impl<T: AssetConfig> Pallet<T> {
             }
             AssetHolder::Account(account_id) => FrozenBalance::<T>::get(account_id, asset_id),
         }
+    }
+
+    /// Returns an upper bound of the weight [`Self::transfer_is_allowed_for_holder`] can consume
+    /// from its weight meter.
+    pub fn transfer_is_allowed_for_holder_max_metered_weight() -> Weight {
+        T::ComplianceManager::max_compliance_weight()
     }
 
     /// Returns `true` if the asset holder can send/receive the asset based on the asset's compliance rules.

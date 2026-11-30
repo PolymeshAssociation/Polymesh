@@ -1411,6 +1411,12 @@ impl<T: Config> Pallet<T> {
         Self::ensure_nft_ownership(sender, nfts)
     }
 
+    /// Returns an upper bound of the weight [`Self::can_transfer_funds`] can consume from its
+    /// weight meter.
+    pub fn can_transfer_funds_max_metered_weight() -> Weight {
+        T::Compliance::max_compliance_weight()
+    }
+
     /// Returns `true` if `Settlement::transfer_funds` can move `nfts` from `sender` to `receiver`..
     pub fn can_transfer_funds(
         sender: &AssetHolder,

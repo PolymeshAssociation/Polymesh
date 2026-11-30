@@ -37,7 +37,7 @@ use pallet_revive::{DispatchRuntimeCall, ExecOrigin, H160};
 use polymesh_precompiles::IPolymeshRuntime;
 use polymesh_primitives::agent::{AGId, AgentGroup};
 use polymesh_primitives::asset::{AssetId, AssetType, CustomAssetTypeId, NonFungibleType};
-use polymesh_primitives::{AccountId, AssetHolder, AssetIdentifier, Balance};
+use polymesh_primitives::{AccountId, AssetHolder, AssetIdentifier, Balance, WeightMeter};
 
 use crate::{CallOf, Config};
 
@@ -185,6 +185,33 @@ impl<T: Config> Caller<T> {
 pub struct Common<T>(PhantomData<T>);
 
 impl<T: Config> Common<T> {
+    /// Runs `check`, a read-only check whose variable work is tracked by a weight meter.
+    ///
+    /// Charges `fixed_weight` plus `max_metered_weight` up front, then refunds what the meter did not
+    /// consume.
+    pub fn metered_check<R>(
+        env: &mut impl Ext<T = T>,
+        fixed_weight: Weight,
+        max_metered_weight: Weight,
+        check: impl FnOnce(&mut WeightMeter) -> R,
+    ) -> Result<R, Error> {
+        let charged = env.charge(fixed_weight.saturating_add(max_metered_weight))?;
+
+        let mut weight_meter =
+            WeightMeter::from_limit_unchecked(Weight::zero(), max_metered_weight);
+        let result = check(&mut weight_meter);
+
+        if weight_meter.limit_exceeded() {
+            return Err(revert(ERR_WEIGHT_LIMIT_EXCEEDED));
+        }
+
+        env.adjust_gas(
+            charged,
+            fixed_weight.saturating_add(weight_meter.consumed()),
+        );
+        Ok(result)
+    }
+
     /// Weight of swapping the current call metadata in and back out again.
     fn call_metadata_weight() -> Weight {
         call_metadata_weight::<T>()

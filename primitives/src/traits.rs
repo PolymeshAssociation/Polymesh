@@ -20,7 +20,7 @@ use sp_runtime::transaction_validity::InvalidTransaction;
 use crate::asset::{AssetHolder, AssetId};
 use crate::asset_metadata::AssetMetadataKey;
 use crate::transaction_payment::CallPaymentInfo;
-use crate::{Balance, IdentityId, NFTId, PortfolioId, SecondaryKey, WeightMeter};
+use crate::{Balance, IdentityId, NFTId, PortfolioId, SecondaryKey, Weight, WeightMeter};
 
 #[cfg(feature = "runtime-benchmarks")]
 use crate::{asset::NonFungibleType, NFTCollectionKeys};
@@ -147,6 +147,10 @@ pub trait ComplianceFnConfig {
         holder_is_the_sender: bool,
         weight_meter: &mut WeightMeter,
     ) -> bool;
+
+    /// Returns an upper bound of the weight [`Self::is_compliant`] or [`Self::is_holder_compliant`] can consume from its
+    /// weight meter.
+    fn max_compliance_weight() -> Weight;
 
     #[cfg(feature = "runtime-benchmarks")]
     fn setup_asset_compliance(
