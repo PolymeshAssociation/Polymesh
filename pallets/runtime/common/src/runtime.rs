@@ -521,7 +521,18 @@ macro_rules! misc_pallet_impls {
             type DebugEnabled = frame_support::traits::ConstBool<false>;
             type GasScale = frame_support::traits::ConstU32<100>;
             type OnBurn = ();
-            type DispatchHook = pallet_precompiles::common::DispatchWithCallMetadata<Runtime>;
+            type DispatchHook =
+                pallet_precompiles::common::DispatchWithCallMetadata<Runtime, KeepFeePayerCalls>;
+        }
+
+        /// Calls dispatched through `pallet_revive` that keep the fee payer resolved by
+        /// `TxFeeHandler` instead of switching it to the signer.
+        pub struct KeepFeePayerCalls;
+
+        impl frame_support::traits::Contains<RuntimeCall> for KeepFeePayerCalls {
+            fn contains(call: &RuntimeCall) -> bool {
+                matches!(call, RuntimeCall::MultiSig(_))
+            }
         }
 
         impl pallet_compliance_manager::Config for Runtime {

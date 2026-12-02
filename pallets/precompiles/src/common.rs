@@ -135,13 +135,17 @@ where
 /// Wired into `pallet_revive::Config::DispatchHook` so that runtime calls entering the runtime
 /// through the EVM layer are checked against the extrinsic being called and not against the
 /// `pallet_revive` extrinsic that carried them.
-pub struct DispatchWithCallMetadata<T>(PhantomData<T>);
+///
+/// The signer becomes the fee payer for the inner call, unless `KeepPayer` contains the call and
+/// a payer was already resolved by the transaction fee handler (e.g. the paying DID of a multisig). 
+pub struct DispatchWithCallMetadata<T, KeepPayer>(PhantomData<(T, KeepPayer)>);
 
-impl<T> DispatchRuntimeCall<<T as pallet_revive::Config>::RuntimeCall>
-    for DispatchWithCallMetadata<T>
+impl<T, KeepPayer> DispatchRuntimeCall<<T as pallet_revive::Config>::RuntimeCall>
+    for DispatchWithCallMetadata<T, KeepPayer>
 where
     T: pallet_revive::Config + pallet_permissions::Config + polymesh_transaction_payment::Config,
     <T as pallet_revive::Config>::RuntimeCall: GetCallMetadata,
+    KeepPayer: Contains<<T as pallet_revive::Config>::RuntimeCall>,
 {
     fn weight() -> Weight {
         // Includes giving back a pre-charged authorization retry.
@@ -153,7 +157,14 @@ where
         call: <T as pallet_revive::Config>::RuntimeCall,
         origin: OriginFor<T>,
     ) -> DispatchResultWithPostInfo {
-        let payer = frame_system::ensure_signed(origin.clone()).ok();
+        let signer = frame_system::ensure_signed(origin.clone()).ok();
+        let payer = {
+            if KeepPayer::contains(&call) {
+                polymesh_transaction_payment::Pallet::<T>::current_payer().or(signer)
+            } else {
+                signer
+            }
+        };
         let result =
             with_call_metadata::<T, _>(call.get_call_metadata(), payer, || call.dispatch(origin));
         // The authorization retry charged before dispatch is only given back on success.

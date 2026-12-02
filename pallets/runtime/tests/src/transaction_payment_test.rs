@@ -1199,3 +1199,70 @@ fn eth_wrapped_successful_auth_call_keeps_auth_count() {
             assert_eq!(count_after, count_before);
         });
 }
+
+#[test]
+fn eth_wrapped_multisig_approve_charges_protocol_fee_to_paying_did() {
+    ExtBuilder::default().monied(true).build().execute_with(|| {
+        System::set_block_number(1);
+        let alice = User::new(Sr25519Keyring::Alice);
+        let bob = Sr25519Keyring::Bob.to_account_id();
+        let charlie = Sr25519Keyring::Charlie.to_account_id();
+
+        // Alice's DID pays for a 2-of-2 multisig of Bob and Charlie.
+        let ms_address = create_multisig_default_perms(
+            alice.acc(),
+            create_signers(vec![bob.clone(), charlie.clone()]),
+            2,
+        );
+        let bob_auth_id = get_last_auth_id(&Signatory::Account(bob.clone()));
+        let charlie_auth_id = get_last_auth_id(&Signatory::Account(charlie.clone()));
+        assert_ok!(MultiSig::accept_multisig_signer(
+            Origin::signed(bob.clone()),
+            bob_auth_id
+        ));
+        assert_ok!(MultiSig::accept_multisig_signer(
+            Origin::signed(charlie.clone()),
+            charlie_auth_id,
+        ));
+
+        // A proposal that charges a protocol fee when executed.
+        let proposal = RuntimeCall::Asset(pallet_asset::Call::create_asset {
+            asset_name: b"MyAsset".into(),
+            divisible: true,
+            asset_type: Default::default(),
+            asset_identifiers: Vec::new(),
+            funding_round_name: None,
+        });
+        assert_ok!(MultiSig::create_proposal(
+            Origin::signed(charlie.clone()),
+            ms_address.clone(),
+            Box::new(proposal),
+            None,
+        ));
+
+        let alice_before = Balances::free_balance(&alice.acc());
+        let bob_before = Balances::free_balance(&bob);
+
+        // Bob's approval reaches the threshold and executes the proposal.
+        let call = RuntimeCall::MultiSig(pallet_multisig::Call::approve {
+            multisig: ms_address.clone(),
+            proposal_id: 0,
+            max_weight: Some(Weight::from_parts(50_000_000_000, 1_000_000)),
+        });
+        assert_ok!(run_eth_wrapped(call, bob.clone()));
+        assert_eq!(
+            ProposalStates::<TestStorage>::get(&ms_address, 0),
+            Some(ProposalState::ExecutionSuccessful)
+        );
+
+        // The protocol fee is charged to the paying DID, not to the signer.
+        let fee = crate::ext_builder::PROTOCOL_OP_BASE_FEE;
+        assert!(System::events().iter().any(|e| e.event
+            == crate::storage::EventTest::ProtocolFee(pallet_protocol_fee::Event::FeeCharged(
+                alice.acc(),
+                fee
+            ))));
+        assert_eq!(Balances::free_balance(&bob), bob_before);
+        assert!(Balances::free_balance(&alice.acc()) <= alice_before - fee);
+    });
+}
