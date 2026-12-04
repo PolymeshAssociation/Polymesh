@@ -480,6 +480,7 @@ pub mod pallet {
             PortfolioAssetBalances::<T>::remove_prefix(&pid, None);
             #[allow(deprecated)]
             PortfolioLockedAssets::<T>::remove_prefix(&pid, None);
+            let _ = PreApprovedPortfolios::<T>::clear_prefix(&pid, u32::MAX, None);
             PortfoliosInCustody::<T>::remove(&Self::custodian(&pid), &pid);
             PortfolioCustodian::<T>::remove(&pid);
 

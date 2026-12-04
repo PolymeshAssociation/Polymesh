@@ -1038,6 +1038,39 @@ fn pre_approve_portfolio() {
 }
 
 #[test]
+fn delete_portfolio_clears_pre_approvals() {
+    ExtBuilder::default().build().execute_with(|| {
+        let alice = User::new(Sr25519Keyring::Alice);
+        let alice_user_porfolio = PortfolioId::user_portfolio(alice.did, PortfolioNumber(1));
+        Portfolio::create_portfolio(alice.origin(), b"AliceUserPortfolio".into()).unwrap();
+
+        let asset_a = AssetId::new([0; 16]);
+        let asset_b = AssetId::new([1; 16]);
+        for asset_id in [asset_a, asset_b] {
+            assert_ok!(Portfolio::pre_approve_portfolio(
+                alice.origin(),
+                asset_id,
+                alice_user_porfolio.clone()
+            ));
+        }
+        assert_eq!(
+            PreApprovedPortfolios::<TestStorage>::iter_prefix(&alice_user_porfolio).count(),
+            2
+        );
+
+        assert_ok!(Portfolio::delete_portfolio(
+            alice.origin(),
+            PortfolioNumber(1)
+        ));
+
+        assert_eq!(
+            PreApprovedPortfolios::<TestStorage>::iter_prefix(&alice_user_porfolio).count(),
+            0
+        );
+    });
+}
+
+#[test]
 fn remove_portfolio_pre_approval() {
     ExtBuilder::default().build().execute_with(|| {
         let alice = User::new(Sr25519Keyring::Alice);
