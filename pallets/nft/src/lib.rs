@@ -1404,8 +1404,11 @@ impl<T: Config> Pallet<T> {
 
     /// Returns `Ok` if `sender` can move `nfts` to another holder of its own identity.
     ///
-    /// The NFTs stay with the same identity, so compliance rules don't apply.
+    /// The NFTs stay with the same identity, so compliance rules don't apply. The count limit
+    /// and duplicate check still do, as on every other NFT transfer path.
     pub fn ensure_same_identity_nft_transfer(sender: &AssetHolder, nfts: &NFTs) -> DispatchResult {
+        Self::ensure_within_nfts_transfer_limits(nfts)?;
+        Self::ensure_no_duplicate_nfts(nfts)?;
         pallet_asset::Pallet::<T>::ensure_holder_is_not_frozen(sender, nfts.asset_id())?;
         pallet_asset::Pallet::<T>::ensure_asset_is_not_frozen(nfts.asset_id())?;
         Self::ensure_nft_ownership(sender, nfts)

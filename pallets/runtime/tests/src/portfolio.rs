@@ -831,20 +831,33 @@ fn move_portfolio_nfts() {
         Portfolio::create_portfolio(alice.origin(), PortfolioName(b"MyOwnPortfolio".to_vec()))
             .unwrap();
         // Moves the NFT
-        let nfts = vec![
-            NFTs::new_unverified(asset_id, vec![NFTId(1), NFTId(2), NFTId(1)]),
-            NFTs::new_unverified(asset_id, vec![NFTId(1)]),
-        ];
-        let funds = vec![
-            Fund {
-                description: FundDescription::NonFungible(nfts[0].clone()),
-                memo: None,
-            },
-            Fund {
-                description: FundDescription::NonFungible(nfts[1].clone()),
-                memo: None,
-            },
-        ];
+        let nft_fund = |ids: Vec<NFTId>| Fund {
+            description: FundDescription::NonFungible(NFTs::new_unverified(asset_id, ids)),
+            memo: None,
+        };
+
+        // A repeated id is rejected.
+        assert_noop!(
+            Portfolio::move_portfolio_funds(
+                alice.origin(),
+                alice_default_portfolio.clone(),
+                alice_custom_portfolio.clone(),
+                vec![nft_fund(vec![NFTId(1), NFTId(2), NFTId(1)])],
+            ),
+            Error::DuplicateNFTId
+        );
+        // So is the same NFT asset in two funds.
+        assert_noop!(
+            Portfolio::move_portfolio_funds(
+                alice.origin(),
+                alice_default_portfolio.clone(),
+                alice_custom_portfolio.clone(),
+                vec![nft_fund(vec![NFTId(1)]), nft_fund(vec![NFTId(2)])],
+            ),
+            Error::NoDuplicateAssetsAllowed
+        );
+
+        let funds = vec![nft_fund(vec![NFTId(1), NFTId(2)])];
         assert_ok!(Portfolio::move_portfolio_funds(
             alice.origin(),
             alice_default_portfolio.clone(),
@@ -962,6 +975,53 @@ fn empty_fungible_move() {
             ),
             Error::EmptyTransfer
         );
+    });
+}
+
+#[test]
+fn move_portfolio_funds_limits() {
+    ExtBuilder::default().build().execute_with(|| {
+        let alice: User = User::new(Sr25519Keyring::Alice);
+        let alice_default_portfolio = PortfolioId::default_portfolio(alice.did);
+        let alice_custom_portfolio = PortfolioId::user_portfolio(alice.did, PortfolioNumber(1));
+        assert_ok!(Portfolio::create_portfolio(
+            alice.origin(),
+            PortfolioName(b"MyOwnPortfolio".to_vec())
+        ));
+        let move_funds = |funds: Vec<Fund>| {
+            Portfolio::move_portfolio_funds(
+                alice.origin(),
+                alice_default_portfolio.clone(),
+                alice_custom_portfolio.clone(),
+                funds,
+            )
+        };
+
+        // More NFTs than `MaxNumberOfNFTsMoves`.
+        let max_nfts = <TestStorage as pallet_portfolio::Config>::MaxNumberOfNFTsMoves::get();
+        let ids = (1..=max_nfts as u64 + 1).map(NFTId).collect();
+        let funds = vec![Fund {
+            description: FundDescription::NonFungible(NFTs::new_unverified(
+                AssetId::new([0; 16]),
+                ids,
+            )),
+            memo: None,
+        }];
+        assert_noop!(move_funds(funds), Error::MaxNumberOfMovesExceeded);
+
+        // More fungible funds than `MaxNumberOfFungibleMoves`.
+        let max_fungible =
+            <TestStorage as pallet_portfolio::Config>::MaxNumberOfFungibleMoves::get();
+        let funds = (0..=max_fungible as u8)
+            .map(|i| Fund {
+                description: FundDescription::Fungible {
+                    asset_id: AssetId::new([i; 16]),
+                    amount: 1,
+                },
+                memo: None,
+            })
+            .collect();
+        assert_noop!(move_funds(funds), Error::MaxNumberOfMovesExceeded);
     });
 }
 

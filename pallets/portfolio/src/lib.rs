@@ -421,6 +421,11 @@ pub mod pallet {
         PortfolioIsFrozen,
         /// Frozen NFTs can not be moved between portfolios.
         InvalidTransferNFTIsFrozen,
+        /// The same NFT id appears more than once among the items.
+        DuplicateNFTId,
+        /// More fungible moves than `MaxNumberOfFungibleMoves`, or more NFTs than
+        /// `MaxNumberOfNFTsMoves`.
+        MaxNumberOfMovesExceeded,
     }
 
     #[pallet::call]
@@ -588,6 +593,9 @@ pub mod pallet {
         /// * `NoDuplicateAssetsAllowed` the same asset can't be repeated in the items vector.
         /// * `InvalidTransferNFTNotOwned` if the caller is trying to move an NFT he doesn't own.
         /// * `InvalidTransferNFTIsLocked` if the caller is trying to move a locked NFT.
+        /// * `DuplicateNFTId` if the same NFT id is repeated within a fund.
+        /// * `MaxNumberOfMovesExceeded` if there are more than `MaxNumberOfFungibleMoves` fungible
+        ///   funds or more than `MaxNumberOfNFTsMoves` NFTs in total.
         ///
         /// # Permissions
         /// * Portfolio
@@ -950,6 +958,13 @@ impl<T: Config> Pallet<T> {
     /// Verifies if the sender has all funds for the transfer. For a fungible move to be valid, the sender must have sufficient balance, and for
     /// a non-fungible move, the NFTs must be owned by the sender and can't be locked.
     fn ensure_valid_funds(sender_portfolio: &PortfolioId, funds: &[Fund]) -> DispatchResult {
+        let (fungible_moves, nfts_moves) = count_token_moves(funds);
+        ensure!(
+            fungible_moves <= T::MaxNumberOfFungibleMoves::get()
+                && nfts_moves <= T::MaxNumberOfNFTsMoves::get(),
+            Error::<T>::MaxNumberOfMovesExceeded
+        );
+
         let mut unique_assets = BTreeSet::new();
         // Ensure there are sufficient funds for all moves
         for fund in funds {
@@ -965,6 +980,12 @@ impl<T: Config> Pallet<T> {
                 }
                 FundDescription::NonFungible(nfts) => {
                     ensure!(nfts.len() > 0, Error::<T>::EmptyTransfer);
+                    ensure!(
+                        unique_assets.insert(nfts.asset_id()),
+                        Error::<T>::NoDuplicateAssetsAllowed
+                    );
+                    let unique_ids: BTreeSet<&NFTId> = nfts.ids().iter().collect();
+                    ensure!(unique_ids.len() == nfts.len(), Error::<T>::DuplicateNFTId);
                     ensure!(
                         !Self::is_portfolio_frozen(sender_portfolio, nfts.asset_id()),
                         Error::<T>::PortfolioIsFrozen
