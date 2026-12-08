@@ -20,7 +20,6 @@ use codec::{Decode, DecodeWithMemTracking, Encode, MaxEncodedLen};
 use core::fmt::{Display, Formatter};
 use core::str;
 use scale_info::TypeInfo;
-use sp_runtime::traits::Printable;
 use sp_std::prelude::Vec;
 
 use polymesh_primitives_derive::VecU8StrongTyped;
@@ -218,13 +217,6 @@ impl AsRef<[u8]> for IdentityId {
     #[inline]
     fn as_ref(&self) -> &[u8] {
         self.as_bytes()
-    }
-}
-
-impl Printable for IdentityId {
-    fn print(&self) {
-        sp_io::misc::print_utf8(b"did:poly:");
-        sp_io::misc::print_hex(&self.0);
     }
 }
 

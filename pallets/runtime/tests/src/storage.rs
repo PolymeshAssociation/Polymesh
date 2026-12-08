@@ -1,6 +1,3 @@
-#[cfg(feature = "std")]
-use sp_version::NativeVersion;
-
 use std::cell::RefCell;
 use std::convert::From;
 

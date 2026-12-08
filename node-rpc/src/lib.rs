@@ -87,7 +87,7 @@ pub struct BeefyDeps<AuthorityId: AuthorityIdBound> {
 }
 
 /// Full client dependencies.
-pub struct FullDeps<C, P, SC, B, AuthorityId: AuthorityIdBound> {
+pub struct FullDeps<C, P: ?Sized, SC, B, AuthorityId: AuthorityIdBound> {
     /// The client instance to use.
     pub client: Arc<C>,
     /// Transaction pool instance.
@@ -138,7 +138,7 @@ where
     C::Api: BabeApi<Block>,
     C::Api: BlockBuilder<Block>,
     C::Api: node_rpc::settlement::SettlementRuntimeApi<Block>,
-    P: TransactionPool + 'static,
+    P: TransactionPool + 'static + ?Sized,
     SC: SelectChain<Block> + 'static,
     B: sc_client_api::Backend<Block> + Send + Sync + 'static,
     B::State: sc_client_api::backend::StateBackend<sp_runtime::traits::HashingFor<Block>>,
