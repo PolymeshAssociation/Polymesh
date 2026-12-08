@@ -35,6 +35,9 @@ Struct `{ tip (compact), storage_deposit (codec-skipped, ETH-only) }` (:161-177)
    - `ensure_valid_tip` (:324-345): **Normal class ⇒ tip must be 0**; Operational ⇒ tip allowed
      **only for Governance Committee members** (`is_gc_member` :314-318); violation ⇒
      `InvalidTransaction::Custom(ZeroTip)`.
+   - `ensure_valid_operational_caller` (:375-385): an `Operational` transaction is only valid if
+     the signer is in `T::OperationalCallers` (`CommitteeMembers` on mainnet/testnet, plus
+     `SudoKey` on develop); otherwise `InvalidTransaction::Custom(NotOperationalCaller)`.
    - `can_withdraw_fee` (:207-241): compute fee (base+len+weight+tip via forked base pallet,
      `Pays::No` ⇒ 0); resolve payer via `CurrentFeePayer::call_payment_info` (§3); check subsidy
      (§5); dry-run withdrawability; **set `CurrentPayer` context** (:236).
