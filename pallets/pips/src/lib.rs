@@ -1690,7 +1690,6 @@ impl<T: Config> Pallet<T> {
     /// its stored call is not dispatched, as it may no longer decode to the intended call.
     /// Instead, the PIP is marked as [`ProposalState::Failed`].
     fn execute_proposal(id: PipId) -> DispatchResultWithPostInfo {
-        let proposal = Proposals::<T>::get(id).ok_or(Error::<T>::ScheduledProposalDoesntExist)?;
         let proposal_state =
             ProposalStates::<T>::get(id).ok_or(Error::<T>::ScheduledProposalDoesntExist)?;
         ensure!(
@@ -1699,6 +1698,7 @@ impl<T: Config> Pallet<T> {
         );
 
         // Fail closed: missing metadata is treated as a version mismatch.
+        // Checked before reading `Proposals`, as the stored call may not decode under the current runtime.
         let current_version = <T::Version as Get<RuntimeVersion>>::get().transaction_version;
         let proposal_version = ProposalMetadata::<T>::get(id).map(|m| m.transaction_version);
         if proposal_version != Some(current_version) {
@@ -1711,6 +1711,7 @@ impl<T: Config> Pallet<T> {
             return Ok(Some(<T as Config>::WeightInfo::execute_scheduled_pip()).into());
         }
 
+        let proposal = Proposals::<T>::get(id).ok_or(Error::<T>::ScheduledProposalDoesntExist)?;
         let res = proposal
             .proposal
             .dispatch(frame_system::RawOrigin::Root.into());
