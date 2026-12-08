@@ -990,6 +990,21 @@ impl<T: Config> Pallet<T> {
         }
     }
 
+    /// Returns an upper bound of the weight [`Self::verify_transfer_restrictions`] can consume from its
+    /// weight meter.
+    pub fn max_transfer_restrictions_weight() -> Weight {
+        // The heaviest charge of `check_transfer_condition`, including the exemption check
+        let heaviest_condition = <T as Config>::WeightInfo::max_investor_count_restriction(1)
+            .max(<T as Config>::WeightInfo::max_investor_ownership_restriction())
+            .max(<T as Config>::WeightInfo::claim_count_restriction_no_stats(
+                1,
+            ))
+            .max(<T as Config>::WeightInfo::claim_count_restriction_with_stats())
+            .max(<T as Config>::WeightInfo::claim_ownership_restriction(1))
+            .saturating_add(<T as Config>::WeightInfo::is_exempt());
+        heaviest_condition.saturating_mul(T::MaxTransferConditionsPerAsset::get().into())
+    }
+
     /// Verify transfer restrictions for a transfer.
     pub fn verify_transfer_restrictions(
         asset_id: AssetId,

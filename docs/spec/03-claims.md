@@ -65,8 +65,11 @@ Notes:
 - Expiry: claims are not deleted on expiry; readers filter — `fetch_claim` (claims.rs:46) returns
   only claims with `expiry > now`. `BuyLockup`/`SellLockup` invert this meaning (lockup active
   until expiry) — interpretation is up to the consumer (compliance conditions).
-- Revocation of a *CDD* claim is `Operational` dispatch class (`revoke_claim_class`,
-  lib.rs:1053).
+- `revoke_claim` and `revoke_claim_by_index` are `Normal` dispatch class for every claim type,
+  CDD included (CDD revocation used to be `Operational`). Signed `Operational` transactions are
+  restricted to `OperationalCallers` (see 14-fees-and-extensions.md §2).
+- `revoke_claim` requires `GCVotingMajorityOrigin` and always revokes the target's CDD claim
+  issued by `GC_DID`; its `claim` argument is ignored (lib.rs:662-671).
 - `add_claim` fails with `DidMustAlreadyExist` if the target doesn't exist
   (`ensure_signed_and_validate_claim_target`, claims.rs:185).
 
