@@ -1126,12 +1126,7 @@ fn sign(checked_extrinsic: CheckedExtrinsic) -> UncheckedExtrinsic {
     };
 
     let function = checked_extrinsic.function;
-    generic::UncheckedExtrinsic {
-        preamble,
-        function,
-        encoded_call: None,
-    }
-    .into()
+    generic::UncheckedExtrinsic::from_parts(function, preamble).into()
 }
 
 /// Returns transaction extra.
