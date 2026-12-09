@@ -2021,32 +2021,46 @@ fn approve_max_weight_must_cover_decode_cost() {
 }
 
 #[test]
-fn stale_proposal_weight_fails_without_rollback() {
+fn stale_proposal_weight_fails_with_rollback() {
     ExtBuilder::default().build().execute_with(|| {
-        let (ms_address, dave_signer, proposal_id) =
-            setup_pending_proposal(large_batch_proposal(10, 1_000));
+        let proposal = large_batch_proposal(10, 1_000);
+        let (ms_address, dave_signer, proposal_id) = setup_pending_proposal(proposal);
+        let recorded = ProposalWeights::<TestStorage>::get(&ms_address, proposal_id).unwrap();
 
         let stale = Weight::from_parts(1, 0);
         ProposalWeights::<TestStorage>::insert(&ms_address, proposal_id, stale);
 
-        assert_ok!(approve_call(&ms_address, proposal_id, stale)
-            .dispatch(Origin::signed(dave_signer.clone())));
+        let err = approve_call(&ms_address, proposal_id, stale)
+            .dispatch(Origin::signed(dave_signer.clone()))
+            .expect_err("approve must fail with MaxWeightTooLow");
+        assert_eq!(err.error, Error::MaxWeightTooLow.into());
+
+        // The vote was rolled back and the proposal is still active.
         assert_eq!(
             ProposalStates::<TestStorage>::get(&ms_address, proposal_id),
-            Some(ProposalState::ExecutionFailed)
+            Some(ProposalState::Active { until: None })
         );
-        assert!(!Proposals::<TestStorage>::contains_key(
+        assert!(Proposals::<TestStorage>::contains_key(
             &ms_address,
             proposal_id
         ));
-        assert!(!ProposalWeights::<TestStorage>::contains_key(
-            &ms_address,
-            proposal_id
-        ));
-        assert!(Votes::<TestStorage>::get(
+        assert_eq!(
+            ProposalWeights::<TestStorage>::get(&ms_address, proposal_id),
+            Some(stale)
+        );
+        assert!(!Votes::<TestStorage>::get(
             (&ms_address, proposal_id),
             &dave_signer
         ));
+
+        // Approving with enough weight still executes the proposal.
+        assert_ok!(
+            approve_call(&ms_address, proposal_id, recorded).dispatch(Origin::signed(dave_signer))
+        );
+        assert_eq!(
+            ProposalStates::<TestStorage>::get(&ms_address, proposal_id),
+            Some(ProposalState::ExecutionSuccessful)
+        );
     });
 }
 

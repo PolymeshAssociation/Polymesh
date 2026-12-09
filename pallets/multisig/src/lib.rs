@@ -1169,12 +1169,13 @@ impl<T: Config> Pallet<T> {
         // `max_weight` must be at least `MIN_PROPOSAL_WEIGHT`.
         let recorded_weight =
             ProposalWeights::<T>::get(multisig, proposal_id).unwrap_or(Weight::zero());
-        let required_weight = if recorded_weight == Weight::zero() {
+        let min_required_weight = if recorded_weight == Weight::zero() {
             MIN_PROPOSAL_WEIGHT
         } else {
             recorded_weight
         };
-        if required_weight.any_gt(max_weight) {
+
+        if !max_weight.all_gte(min_required_weight) {
             return Err(DispatchErrorWithPostInfo {
                 post_info: Some(DbWeight::get().reads(1)).into(),
                 error: Error::<T>::MaxWeightTooLow.into(),
@@ -1190,21 +1191,12 @@ impl<T: Config> Pallet<T> {
         let proposal_weight = proposal.get_dispatch_info().call_weight;
 
         // The recorded weight can be stale if a runtime upgrade changed weights since creation.
-        // Fail without rolling back, so this decode can't be repeated against the same proposal.
-        if proposal_weight
-            .saturating_add(decode_weight)
-            .any_gt(max_weight)
-        {
-            ProposalStates::<T>::insert(multisig, proposal_id, ProposalState::ExecutionFailed);
-            Self::deposit_event(Event::ProposalExecuted {
-                caller_did,
-                multisig: multisig.clone(),
-                proposal_id,
-                result: Err(Error::<T>::MaxWeightTooLow.into()),
+        if !max_weight.all_gte(proposal_weight.saturating_add(decode_weight)) {
+            let actual_weight = decode_weight.saturating_add(DbWeight::get().reads_writes(1, 1));
+            return Err(DispatchErrorWithPostInfo {
+                post_info: Some(actual_weight).into(),
+                error: Error::<T>::MaxWeightTooLow.into(),
             });
-            let actual_weight =
-                decode_weight.saturating_add(<T as Config>::WeightInfo::execute_proposal());
-            return Ok(Some(actual_weight).into());
         }
 
         Self::deposit_event(Event::ProposalApproved {

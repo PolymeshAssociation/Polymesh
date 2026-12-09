@@ -199,12 +199,12 @@ pub mod pallet {
 }
 
 impl<T: Config> Pallet<T> {
-    /// Computes the fee of the operation as `(base_fee * coefficient.0) / coefficient.1`.
     /// Returns `true` if `coefficient` is in the range `[0, 1]`.
     pub fn is_valid_coefficient(coefficient: &PosRatio) -> bool {
         coefficient.1 != 0 && coefficient.0 <= coefficient.1
     }
 
+    /// Computes the fee of the operations as `(sum(base_fee) * coefficient.0) / coefficient.1`.
     pub fn compute_fee(ops: &[ProtocolOp]) -> Balance {
         let coefficient = Coefficient::<T>::get();
         let ratio = Perbill::from_rational(coefficient.0, coefficient.1);
