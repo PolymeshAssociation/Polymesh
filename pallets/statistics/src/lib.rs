@@ -30,6 +30,7 @@ use sp_std::{collections::btree_set::BTreeSet, vec::Vec};
 
 use pallet_external_agents::Config as EAConfig;
 use polymesh_primitives::asset::AssetId;
+use polymesh_primitives::jurisdiction::COUNTRY_CODES;
 use polymesh_primitives::statistics::{
     Percentage, Stat1stKey, Stat2ndKey, StatOpType, StatType, StatUpdate,
 };
@@ -213,13 +214,13 @@ pub mod pallet {
         /// # Permissions
         /// - Agent
         /// - Asset
-        #[pallet::weight(<T as Config>::WeightInfo::set_active_asset_stats(stat_types.len() as u32))]
+        #[pallet::weight(Pallet::<T>::set_active_asset_stats_max_weight(stat_types.len() as u32))]
         #[pallet::call_index(0)]
         pub fn set_active_asset_stats(
             origin: OriginFor<T>,
             asset_id: AssetId,
             stat_types: BTreeSet<StatType>,
-        ) -> DispatchResult {
+        ) -> DispatchResultWithPostInfo {
             Self::base_set_active_asset_stats(origin, asset_id, stat_types)
         }
 
@@ -313,11 +314,30 @@ impl<T: Config> Pallet<T> {
         ActiveAssetStats::<T>::get(asset_id).contains(stat_type)
     }
 
+    /// The maximum number of [`AssetStats`] entries a single [`StatType`] can have.
+    ///
+    /// The largest stat types are the `Jurisdiction` ones: one entry for each country code plus one for `None`.
+    fn max_entries_per_stat_type() -> u32 {
+        COUNTRY_CODES.len() as u32 + 1
+    }
+
+    /// Worst-case weight for `set_active_asset_stats`: the benchmarked weight plus the removal of
+    /// every [`AssetStats`] entry of `MaxStatsPerAsset` stat types.
+    fn set_active_asset_stats_max_weight(n_stat_types: u32) -> Weight {
+        let max_removed_entries =
+            T::MaxStatsPerAsset::get().saturating_mul(Self::max_entries_per_stat_type());
+        <T as Config>::WeightInfo::set_active_asset_stats(n_stat_types).saturating_add(
+            <T as frame_system::Config>::DbWeight::get()
+                .reads_writes(max_removed_entries.into(), max_removed_entries.into()),
+        )
+    }
+
     fn base_set_active_asset_stats(
         origin: T::RuntimeOrigin,
         asset_id: AssetId,
         stat_types: BTreeSet<StatType>,
-    ) -> DispatchResult {
+    ) -> DispatchResultWithPostInfo {
+        let n_stat_types = stat_types.len() as u32;
         // Check EA permissions for asset.
         let did = Self::ensure_asset_perms(origin, &asset_id)?;
         // converting from a btreeset to a bounded version
@@ -349,16 +369,17 @@ impl<T: Config> Pallet<T> {
             .collect::<Result<Vec<_>, Error<T>>>()?;
 
         // Cleanup storage for old types to be removed.
+        // The entries are counted while removed, since `clear_prefix` doesn't count entries that
+        // are only in the overlay (written earlier in the same block).
+        let mut removed_entries: u32 = 0;
         for stat_type in &remove_types {
-            // Cleanup storage for this stat type, since it is being removed.
-            #[allow(deprecated)]
-            AssetStats::<T>::remove_prefix(
-                Stat1stKey {
-                    asset_id,
-                    stat_type: *stat_type,
-                },
-                None,
-            );
+            let key1 = Stat1stKey {
+                asset_id,
+                stat_type: *stat_type,
+            };
+            for _ in AssetStats::<T>::drain_prefix(key1) {
+                removed_entries = removed_entries.saturating_add(1);
+            }
         }
 
         // Save new stat types.
@@ -371,7 +392,14 @@ impl<T: Config> Pallet<T> {
         if add_types.len() > 0 {
             Self::deposit_event(Event::StatTypesAdded(did, asset_id, add_types));
         }
-        Ok(())
+
+        // Refund the unused part of the worst-case removal weight.
+        let actual_weight = <T as Config>::WeightInfo::set_active_asset_stats(n_stat_types)
+            .saturating_add(
+                <T as frame_system::Config>::DbWeight::get()
+                    .reads_writes(removed_entries.into(), removed_entries.into()),
+            );
+        Ok(Some(actual_weight).into())
     }
 
     fn base_batch_update_asset_stats(
