@@ -62,9 +62,11 @@ lock timings, `develop/src/runtime.rs:98-107`): `MaxNumberOfFungibleAssets` 10,
   allow-list via `allow_venues(5)` / `disallow_venues(6)` (agent-gated,
   `ExternalAgents::ensure_perms` :933/:957/:981). Enforced at **instruction creation** per leg
   (`ensure_venue_filtering` :2857-2870 — filtering on ⇒ instruction must have an allowed venue)
-  and **re-checked at execution and lock** (`ensure_allowed_venue` :2841 from
-  `validate_execute_instruction_pre_conditions` :2094). Disallowing a venue after creation
-  blocks execution.
+  and **re-checked at execution and lock** (`ensure_allowed_venue` :2882 from
+  `validate_execute_instruction_pre_conditions` :2098). Disallowing a venue after creation
+  blocks execution of a pending/failed instruction and blocks locking, but **not** execution of
+  an instruction already `LockedForExecution` — the locked path skips the venue check by design
+  (§6).
 
 ## 4. Instruction lifecycle
 
@@ -170,12 +172,17 @@ counterpart settles), by freezing validation outcomes at lock time.
   dry-run in a storage transaction that always rolls back** (:3453-3468) — compliance,
   statistics, balances are all exercised. On success: status `LockedForExecution`,
   `LockedTimestamp = now` (:3470-3471), event `InstructionLocked`.
-- Execution of a locked instruction: `execute_manual_instruction` locked branch (:3065-3087),
-  **mediator only** → `simplified_asset_transfer` (:3501-3547): requires
-  `now − LockedTimestamp ≤ MaximumLockPeriod` (:3550-3561, `ExceededMaximumLockingPeriod`);
-  releases locks; **fungible: compliance skipped, statistics re-verified**
-  (asset `simplified_fungible_transfer` lib.rs:4381-4429, stats at :4405-4414); **NFT:
-  compliance skipped**, ownership/frozen-holder checked (nft :953-981) → `Success`.
+- Execution of a locked instruction: `base_manual_execution` `LockedForExecution` branch
+  (:3106-3127), **mediator only** → `simplified_asset_transfer` (:3542-3588): requires
+  `now − LockedTimestamp ≤ MaximumLockPeriod` (:3591-3602, `ExceededMaximumLockingPeriod`);
+  releases locks. `validate_execute_instruction_pre_conditions` is **not** re-run, so the
+  following checks are made at lock only and skipped at execution: **venue allow-list**,
+  **mediator-affirmation expiry**, **asset-wide freeze** (`Frozen`) and **compliance** (both
+  fungible and NFT). What is still checked at execution: **fungible** — balance, holder freeze
+  and frozen balance (`ensure_sufficient_balance`), receiver portfolio validity, **statistics
+  re-verified** (MESH-2312) (asset `simplified_fungible_transfer` lib.rs:4712-4760, stats at
+  :4736-4745); **NFT** — receiver portfolio validity, holder freeze, ownership and per-NFT
+  freeze (nft `simplified_nft_transfer` :1480-1508) → `Success`.
   The bounded lock period is what makes skipping sound: rule changes made after locking take
   effect only once the lock expires (execution then requires unlock/relock, re-running full
   validation).
@@ -212,8 +219,11 @@ counterpart settles), by freezing validation outcomes at lock time.
       envelope. Reviewers: do not file "locked settlement skips compliance" as a finding —
       compare any such claim against the equivalent normal-settlement path, which requires no
       more affirmations and executes sooner.
-- [ ] Venue allow-list must be enforced at creation **and** execution/lock (assets rely on
-      revocation working for pending instructions).
+- [ ] Venue allow-list must be enforced at creation, at execution of pending/failed
+      instructions, and at lock (assets rely on revocation working for pending instructions).
+      It is **not** re-checked when a `LockedForExecution` instruction executes (§6) —
+      revocation takes effect on a locked instruction only once the lock expires or is
+      released.
 - [ ] Receipt security: signer ∈ `VenueSigners` at claim time; (signer, uid) never reusable;
       chain-scoped signatures only.
 - [ ] Same-DID legs must stay rejected (`SameSenderReceiver`).
