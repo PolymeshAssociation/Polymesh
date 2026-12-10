@@ -35,7 +35,7 @@ Limits (all runtimes): `MaxStatsPerAsset` = 10, `MaxTransferConditionsPerAsset` 
 
 | Extrinsic (call_index) | Behavior | Ref |
 |---|---|---|
-| `set_active_asset_stats(0)` | replace active stat set; cannot remove a type used by a transfer condition (`CannotRemoveStatTypeInUse` :328-349); removal wipes that stat's `AssetStats` (:352-362) | :218 → :316 |
+| `set_active_asset_stats(0)` | replace active stat set; cannot remove a type used by a transfer condition (`CannotRemoveStatTypeInUse` :347-368); removal wipes that stat's `AssetStats` (:370-383). Pre-dispatch weight assumes `MaxStatsPerAsset` × (`COUNTRY_CODES.len()` + 1) removed entries; post-dispatch refunds to one read + one write per entry actually removed | :219 → :335 |
 | `batch_update_asset_stats(1)` | manual counter (re)initialization; stat must be active (`StatTypeMissing` :386); `None` value removes (:395-409) | :243 → :377 |
 | `set_asset_transfer_compliance(2)` | replace conditions; each condition's stat type **must already be active** (`StatTypeMissing` :432-439); empty set removes entry (:444) | :269 → :415 |
 | `set_entities_exempt(3)` | add/remove exempt DIDs per (asset, op, claim_type) key | :293 → :457 |
