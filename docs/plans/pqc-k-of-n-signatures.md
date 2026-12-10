@@ -2,7 +2,7 @@
 
 Status: design only, not implemented. Part of the PQ user signing keys plan
 ([pqc-user-signing-keys.md](pqc-user-signing-keys.md), §4.3). The types live in the
-`polymesh-signatures` crate (polymesh-api repo, branch `polymesh-signatures`).
+`polymesh-signatures` crate (polymesh-api repo, branch `pqc-multisignature-poc`).
 
 Sources: Polkadot details are quoted from
 `adoption/technical/PQ_SIGNATURES_RESEARCH.md` §4 ("Polkadot detail relevant to Polymesh"), which

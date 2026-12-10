@@ -204,7 +204,7 @@ polymesh-primitives = { path = "primitives", default-features = false }
 # Signature types shared with polymesh-api (classical + post-quantum).  PQC POC: git branch;
 # use the local path to test unpushed changes.
 polymesh-signatures = { git = "https://github.com/PolymeshAssociation/polymesh-api", branch = "pqc-multisignature-poc", default-features = false }
-#polymesh-signatures = { path = "../polymesh-api-signatures/crates/polymesh-signatures", default-features = false }
+#polymesh-signatures = { path = "../polymesh-api/crates/polymesh-signatures", default-features = false }
 polymesh-primitives-derive = { path = "primitives_derive", default-features = false }
 polymesh-weights = { path = "pallets/weights/", default-features = false }
 polymesh-precompiles = { path = "precompiles", default-features = false}

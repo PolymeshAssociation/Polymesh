@@ -25,13 +25,13 @@ polymesh-api-client-extras = { git = "https://github.com/PolymeshAssociation/pol
 polymesh-api-tester = { git = "https://github.com/PolymeshAssociation/polymesh-api", branch = "pqc-multisignature-poc" }
 polymesh-api-codegen = { git = "https://github.com/PolymeshAssociation/polymesh-api", branch = "pqc-multisignature-poc" }
 polymesh-api-codegen-macro = { git = "https://github.com/PolymeshAssociation/polymesh-api", branch = "pqc-multisignature-poc" }
-# Local worktree, for unpushed changes:
-#polymesh-api = { path = "../../polymesh-api-signatures/" }
-#polymesh-api-client = { path = "../../polymesh-api-signatures/crates/polymesh-api-client/" }
-#polymesh-api-client-extras = { path = "../../polymesh-api-signatures/crates/polymesh-api-client-extras/" }
-#polymesh-api-tester = { path = "../../polymesh-api-signatures/crates/polymesh-api-tester/" }
-#polymesh-api-codegen = { path = "../../polymesh-api-signatures/crates/polymesh-api-codegen/" }
-#polymesh-api-codegen-macro = { path = "../../polymesh-api-signatures/crates/polymesh-api-codegen-macro/" }
+# Local `../polymesh-api` checkout (same branch), for unpushed changes:
+#polymesh-api = { path = "../../polymesh-api/" }
+#polymesh-api-client = { path = "../../polymesh-api/crates/polymesh-api-client/" }
+#polymesh-api-client-extras = { path = "../../polymesh-api/crates/polymesh-api-client-extras/" }
+#polymesh-api-tester = { path = "../../polymesh-api/crates/polymesh-api-tester/" }
+#polymesh-api-codegen = { path = "../../polymesh-api/crates/polymesh-api-codegen/" }
+#polymesh-api-codegen-macro = { path = "../../polymesh-api/crates/polymesh-api-codegen-macro/" }
 
 # DART
 # Curve tree dependencies
