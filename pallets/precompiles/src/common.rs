@@ -137,7 +137,7 @@ where
 /// `pallet_revive` extrinsic that carried them.
 ///
 /// The signer becomes the fee payer for the inner call, unless `KeepPayer` contains the call and
-/// a payer was already resolved by the transaction fee handler (e.g. the paying DID of a multisig). 
+/// a payer was already resolved by the transaction fee handler (e.g. the paying DID of a multisig).
 pub struct DispatchWithCallMetadata<T, KeepPayer>(PhantomData<(T, KeepPayer)>);
 
 impl<T, KeepPayer> DispatchRuntimeCall<<T as pallet_revive::Config>::RuntimeCall>

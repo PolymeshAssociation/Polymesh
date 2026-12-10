@@ -76,8 +76,9 @@ used by compliance/statistics/checkpoints.
   (lib.rs:2062).
 - Link to asset: `link_ticker_to_asset_id` (lib.rs:1610 → 2814) — caller must be *agent AND
   ticker owner*; **linking clears expiry to `None`** (permanent, lib.rs:2837); 1:1 both ways
-  (lib.rs:2845-2850). `unlink_ticker_from_asset_id` (lib.rs:1640 → 2858) **deletes the ticker
-  registration entirely** (`take`, lib.rs:2867).
+  (lib.rs:2845-2850). `unlink_ticker_from_asset_id` (lib.rs:1640 → 2858) **keeps the ticker
+  registration with the caller but gives it a fresh expiry** (`now + registration_length`, or
+  `None` when no length is configured), so the unlinked ticker is not immediately free for others.
 
 ## 3. Fungible lifecycle
 
