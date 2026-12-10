@@ -374,6 +374,8 @@ pub mod pallet {
         /// ## Errors
         /// - `CollectionNotFound` - if the collection associated to the given asset_id has not been created.
         /// - `NFTNotFound` - if the given NFT does not exist in the portfolio.
+        /// - `NFTIsLocked` / `NFTIsFrozen` - if the NFT is locked or frozen for the holder.
+        /// - `InvalidTransferSenderIsFrozen` - if the holder is frozen for `asset_id`.
         ///
         /// # Permissions
         /// * Asset
@@ -831,6 +833,7 @@ impl<T: Config> Pallet<T> {
             !Self::is_nft_frozen(&asset_id, &nft_id, &caller_holding),
             Error::<T>::NFTIsFrozen
         );
+        pallet_asset::Pallet::<T>::ensure_holder_is_not_frozen(&caller_holding, &asset_id)?;
 
         // Burns the NFT
         let new_supply = NFTsInCollection::<T>::get(&asset_id)
