@@ -32,7 +32,7 @@ use frame_support::traits::Get;
 use polymesh_primitives_derive::{SliceU8StrongTyped, StringStrongTyped, VecU8StrongTyped};
 use scale_info::TypeInfo;
 use serde::{Deserialize, Serialize};
-use sp_runtime::{generic, traits::BlakeTwo256, MultiSignature};
+use sp_runtime::{generic, traits::BlakeTwo256};
 use sp_std::prelude::Vec;
 
 /// An index to a block.
@@ -42,9 +42,9 @@ pub type BlockNumber = u32;
 /// An instant or duration in time.
 pub type Moment = u64;
 
-/// Alias to 512-bit hash when used in the context of a signature on the relay chain.
-/// Equipped with logic for possibly "unsigned" messages.
-pub type Signature = MultiSignature;
+/// Transaction signature: `sp_runtime::MultiSignature`'s variants (same encoding) plus
+/// post-quantum ones (PQC POC).
+pub type Signature = polymesh_signatures::MultiSignature;
 
 /// Alias for `EnsureRoot<AccountId>`.
 pub type EnsureRoot = frame_system::EnsureRoot<AccountId>;

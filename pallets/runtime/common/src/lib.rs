@@ -17,6 +17,7 @@
 // `construct_runtime!` does a lot of recursion and requires us to increase the limit to 256.
 #![recursion_limit = "1024"]
 
+pub mod extrinsic;
 pub mod fee_details;
 pub mod impls;
 pub mod migration;

@@ -1,0 +1,241 @@
+# Extensible Crypto Host Interface with WASM Fallback — Design (DRAFT)
+
+Status: design only, not implemented. Part of the PQ user signing keys plan
+([pqc-user-signing-keys.md](pqc-user-signing-keys.md), §4.2) and used by
+[pqc-k-of-n-signatures.md](pqc-k-of-n-signatures.md) §6.
+
+## 1. Goal
+
+- **One fixed set of host (ABI) functions** that every later node release keeps. Accelerating a new
+  algorithm means adding native code behind those functions in a node release, with no new host
+  function and no new runtime import.
+- **Fallback to WASM**: if the node running the runtime does not have an algorithm natively, the
+  runtime verifies it with its own WASM code and gets the same answer.
+- Cover the signature schemes in the PQ plan (ML-DSA-44/65/87, FN-DSA-512, SLH-DSA-SHA2-128s/192s,
+  ECDSA P-256/P-384) and leave room for other crypto, such as EVM precompiles.
+
+## 2. Constraint: the ABI itself needs one node upgrade **[code]**
+
+`sc_executor::WasmExecutor` refuses to instantiate a runtime that imports a host function the node
+does not provide: `allow_missing_host_functions` defaults to `false`
+(`polkadot-sdk/substrate/client/executor/src/executor.rs`), and Polymesh's `RuntimeExecutor`
+(`src/service.rs`) does not change it. So:
+- The interface below must ship in a node release, and enough nodes (validators, and any full or
+  RPC node that must execute blocks) must run it, **before** a runtime imports it. Old nodes
+  cannot execute that runtime. This is the same one-time cost as any new host function.
+- After that, the fallback in this design is per **algorithm**, not per function: the function
+  always exists and answers "unsupported" for algorithms the node lacks.
+
+**[decision, 2026-12-10]** Polymesh makes breaking changes only in major releases, so the runtime
+first imports `PolymeshCrypto` in **v9.0**, which requires nodes that have it. Until then
+signature verification uses **worker modules** through the existing `native_polymesh_worker` host
+interface (already on all current nodes), with its built-in fallback to runtime execution
+(`worker/common/src/module.rs`). The host functions still ship in node releases **as early as
+possible** (the next v8.x node release), so that by v9.0 most nodes already have them. See §7–§8.
+
+## 3. Interface
+
+```rust
+// New crate, e.g. `polymesh-crypto-host` (name provisional), linked into the node's HostFunctions.
+#[runtime_interface]
+pub trait PolymeshCrypto {
+    /// ABI version of this interface (not of any algorithm). Starts at 1.
+    fn abi_version() -> u32;
+
+    /// Is `alg` implemented natively by this node? For logging and metrics only: the answer
+    /// differs between nodes, so it must never affect state, weight or control flow beyond
+    /// choosing the native or WASM path.
+    fn is_supported(alg: u32) -> bool;
+
+    /// Verify one signature. Returns a `VerifyStatus` as u32:
+    ///   0 = Invalid, 1 = Valid, 2 = Unsupported (node lacks `alg`).
+    /// No allocation on the return path.
+    fn verify(
+        alg: u32,
+        public: PassFatPointerAndRead<&[u8]>,
+        msg: PassFatPointerAndRead<&[u8]>,
+        sig: PassFatPointerAndRead<&[u8]>,
+    ) -> u32;
+
+    /// Verify many signatures of one algorithm, e.g. a block's worth or a k-of-n set.
+    /// `items` is SCALE `Vec<(Vec<u8> pk, Vec<u8> msg, Vec<u8> sig)>`. Returns
+    /// `None` if `alg` is unsupported, else one bit per item (1 = valid).
+    fn verify_batch(
+        alg: u32,
+        items: PassFatPointerAndRead<&[u8]>,
+    ) -> AllocateAndReturnByCodec<Option<Vec<u8>>>;
+
+    /// Generic operation for non-signature crypto (hashes, EC arithmetic, EVM precompiles).
+    /// `None` = unsupported. Output format is defined per `op`.
+    fn call(
+        op: u32,
+        input: PassFatPointerAndRead<&[u8]>,
+    ) -> AllocateAndReturnByCodec<Option<Vec<u8>>>;
+}
+```
+
+Rules:
+- **Algorithm IDs are frozen.** Each `alg` value names one exact algorithm, parameter set,
+  encoding and mode, forever. A change (e.g. FN-DSA's final FIPS 206 encoding differing from the
+  draft) gets a new ID; the old one keeps its meaning.
+- **Signature IDs reuse the `MultiSignature` codec indices / `PqScheme` tags** (0 Ed25519,
+  1 Sr25519, 2 ECDSA secp256k1, 200 ML-DSA-65, 201 FN-DSA-512, 202 SLH-DSA-SHA2-128s, ...), so one
+  table serves the codec, account IDs and the host. IDs for curves that are not `MultiSignature`
+  variants (e.g. ECDSA P-384 as a k-of-n leaf) are taken from the same table.
+- **Op IDs** for `call` live in a separate range (proposed `0x1_0000` and up), each defined by a
+  spec line in the crate (input layout, output layout, failure behaviour).
+- **Mode is part of the ID.** For ML-DSA and SLH-DSA: FIPS "pure" signing with an empty context
+  string, unless an ID says otherwise. A future pre-hash or context variant is a new ID.
+- **Status values other than 0 and 1 mean "use WASM".** A newer node that adds statuses can never
+  make an older runtime accept or reject something it should not.
+- **Native code must never panic or trap.** Malformed lengths and encodings return `Invalid` (as
+  the WASM code would). The host wrapper also catches unwinding, like `native-crypto` does today.
+- **Input limits:** the host checks lengths against the algorithm's fixed sizes and a maximum
+  message length before doing any work.
+
+## 4. Runtime side: dispatch with fallback
+
+`polymesh-signatures` already routes PQ verification through the `PqVerifier` trait. The runtime
+supplies a verifier that tries the host first:
+
+```rust
+pub struct HostOrWasmVerifier;
+
+impl PqVerifier for HostOrWasmVerifier {
+    fn verify(&self, alg: SchemeId, public: &[u8], msg: &[u8], sig: &[u8]) -> bool {
+        match polymesh_crypto::verify(alg.into(), public, msg, sig) {
+            0 => false,
+            1 => true,
+            _ => wasm::verify(alg, public, msg, sig), // same code as off-chain clients
+        }
+    }
+}
+```
+
+- The runtime keeps a WASM implementation of **every** algorithm it accepts. The host is only an
+  accelerator; the runtime remains the definition of validity.
+- Off-chain clients (`std`) call the pure-Rust code directly; the host interface is behind a
+  runtime-only cargo feature of `polymesh-signatures` (e.g. `host-crypto`).
+- `verify_batch` is used where several signatures of one scheme are checked together (k-of-n
+  leaves of the same scheme, and later block-level batching). Fallback is per batch.
+
+## 5. Consensus safety
+
+The host result is consensus-critical: a node whose native code disagrees with WASM would fork.
+- **Equivalence is a release gate.** For every algorithm, native and WASM must agree on: official
+  known-answer vectors (NIST ACVP), Wycheproof-style edge cases where they exist, malformed and
+  wrong-length inputs, and differential fuzzing between the two code paths.
+- Prefer the **same Rust crate** compiled native and to WASM (e.g. `libcrux-ml-dsa`), so the
+  paths differ only in compiler target. A different native library (e.g. `aws-lc-rs` for P-384)
+  needs a longer fuzzing campaign.
+- **No nondeterminism**: no randomness, threads or time in verification; any SIMD dispatch must
+  give identical results.
+- An implementation found to disagree is fixed by a node release that returns `Unsupported` for
+  that algorithm (forcing WASM), not by changing the algorithm's meaning.
+
+## 6. Weights and fees
+
+Weight must be the same on every node, so it cannot depend on whether a node has native support.
+- Each algorithm's verify weight is benchmarked on the **WASM fallback path** (host returning
+  `Unsupported`) and charged at that cost while nodes without native support may still be
+  producing or importing blocks. This keeps slow nodes within block time.
+- Once the network's minimum supported node release has the algorithm natively, a runtime upgrade
+  may lower its weight to the native benchmark. That is a governance decision with a documented
+  minimum node version; nothing in the runtime can check it.
+- **Where the weight is charged [decision, 2026-12-10].** A transaction signature is verified in
+  the pool (`validate_transaction`) *and* again in block production and on every importing node
+  (`Executive::apply_extrinsic` → `Checkable::check`), so it does use block time. The flat
+  `ExtrinsicBaseWeight` (650 µs, `pallets/runtime/common/src/lib.rs`) covers an sr25519 check.
+  A transaction extension cannot see the signature, so the extra cost of other schemes is added by
+  the runtime's extrinsic wrapper instead
+  (`polymesh_runtime_common::extrinsic::UncheckedExtrinsic`, implemented in the POC):
+  - `check` reads the signature's scheme before verifying it and returns a
+    `WeightedCheckedExtrinsic` whose `GetDispatchInfo` adds `extra_verify_weight` (scheme cost
+    minus sr25519) to `extension_weight`. The executive takes the weight from the checked
+    extrinsic in both the pool and block execution.
+  - The unchecked wrapper's `GetDispatchInfo` adds the same weight, so `payment_queryInfo`
+    reports it.
+  - `CheckWeight` counts it in the block weight, `transaction-payment` charges it as weight fee,
+    and it is not refunded (`PostDispatchInfo::set_extension_weight` adds the full
+    `extension_weight` to the actual weight).
+  - Encoding, metadata and signed payload are unchanged; classical signatures get zero extra.
+  - The extra per scheme comes from benchmarking the verify function alone (per scheme, on this
+    section's fallback path), not a weight function per call. The POC uses a placeholder for
+    ML-DSA-65 (400 µs, RustCrypto `ml-dsa` in WASM minus sr25519's host function, from the
+    research doc's M3 Max figures).
+- **On-chain (non-transaction) signatures** (add key with authorization, relayer, settlement and
+  STO receipts) are verified during dispatch, so those calls' weight functions must be benchmarked
+  per scheme. Today they assume sr25519.
+
+## 7. Rollout
+
+**Phase 1: v8.x (now until v9.0) — worker modules, host functions shipped but unused.**
+1. **Next v8.x node release (R1)**, as early as possible:
+   - adds `PolymeshCrypto` v1 to `HostFunctions` (all three chain variants) with native
+     ML-DSA-65/87 and SLH-DSA-SHA2-128s/192s, plus ECDSA P-256/P-384 if their crates are ready.
+     The v8.x runtimes never import it, so older nodes keep working;
+   - registers the same native code as the **Native backend of the worker "crypto" protocol**
+     (§8), so R1 nodes get native speed in v8.x through the worker.
+2. **v8.x runtime upgrade** adds the worker "crypto" protocol: the runtime's `PqVerifier` sends
+   requests to `native_polymesh_worker::execute_request`, using the Native backend where the node
+   has it, else the PolkaVM/Wasm module from `WorkerModules` storage, else the runtime's own WASM.
+   Weights stay at the runtime-WASM cost (§6).
+3. Later v8.x node releases add native code for more algorithms to both the host interface and the
+   worker Native backend, with no ABI change. v8.x runtime upgrades can add algorithms (WASM code
+   + module + ID) at any time.
+
+**Phase 2: v9.0 (major, breaking) — host functions.**
+4. **v9.0 node release** is required to run the v9.0 runtime. Every v9.0 node has `PolymeshCrypto`,
+   because it has shipped since R1. Node operators who skipped v8.x node upgrades must upgrade now,
+   as with any major release.
+5. **v9.0 runtime** imports `PolymeshCrypto` and switches `PqVerifier` to `HostOrWasmVerifier`
+   (§4). The worker "crypto" protocol is no longer on the signature path. Weights stay at WASM cost
+   until the minimum-node-version decision in §6 allows lowering them.
+
+**After v9.0.** New algorithms: native code in node releases, WASM code and ID in runtime
+upgrades, independently (§1). No new host function until a v10.0-style major release needs one.
+
+New ABI versions (`polymesh_crypto_version_2`) are only for changing a function's signature,
+which this design aims to avoid; `#[runtime_interface]` versioning supports it if needed.
+
+## 8. Relation to the worker
+
+- **v8.x: the worker carries signature verification.** A new worker protocol, "crypto", whose
+  request mirrors `PolymeshCrypto` exactly: `Verify { alg, public, msg, sig }`,
+  `VerifyBatch { alg, items }` and `Call { op, input }`, with the same algorithm IDs and the same
+  status values (Unsupported → fall back).
+  - Backends: Native (compiled into the node, so only on upgraded nodes), PolkaVM, Wasmtime,
+    Wasmer (module code from `WorkerModules` storage, updatable by governance without a node
+    release), then runtime execution.
+  - The Native backend and the `PolymeshCrypto` host functions call **one shared native
+    implementation crate**, so an algorithm's native code is written, tested and audited once.
+  - The module code and the runtime fallback use the same pure-Rust crates as off-chain clients.
+- **v9.0 onwards:** signature verification goes through `PolymeshCrypto` directly. That avoids
+  the worker's request encoding, sessions and module loading on a once-per-transaction path. The
+  worker remains for heavier or batched jobs (e.g. DART proofs), and the "crypto" protocol can stay
+  for `call` ops that benefit from batching.
+- Because the request formats and IDs match, the v9.0 switch is a change of `PqVerifier`
+  implementation only; signature types, account IDs and clients do not change.
+
+Fallback order per algorithm:
+
+| Release | Order |
+|---|---|
+| v8.x | worker Native (R1+ nodes) → worker module (PolkaVM/Wasmtime/Wasmer) → runtime WASM |
+| v9.0+ | `PolymeshCrypto` native → runtime WASM |
+
+Unmeasured: the worker's per-request overhead for a ~100 µs verification, and whether a PolkaVM
+module beats the runtime's own WASM for these algorithms. Both need benchmarking before v8.x
+weights are set.
+
+## 9. Open questions
+
+- Crate name and repository: `native-crypto` in Polymesh (node side) plus the dispatch in
+  `polymesh-signatures` (polymesh-api), or one crate in polymesh-api used by both.
+- Which v8.x node release is R1, and its date.
+- Whether `verify_batch` is needed in v1, or added only when block-level batching is designed.
+- The first set of `call` ops (EVM precompiles such as P-256 verify, BLS12-381) and their specs.
+- The minimum-node-version policy that allows lowering weights (§6).
+- Native library choice per algorithm: same crate as WASM vs a faster native library (`aws-lc-rs`
+  for P-384 measured at 126 µs vs 512 µs for `p384` 0.14 native, per the research doc §5.6; not
+  re-measured).

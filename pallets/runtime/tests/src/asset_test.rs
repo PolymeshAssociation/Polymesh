@@ -1268,7 +1268,7 @@ fn issuers_can_redeem_tokens_from_portfolio() {
 
             assert_eq!(
                 PortfolioAssetBalances::<TestStorage>::get(&portfolio, &asset_id),
-                0u32.into()
+                0
             );
             assert_eq!(
                 PortfolioAssetBalances::<TestStorage>::get(&user_portfolio, &asset_id),

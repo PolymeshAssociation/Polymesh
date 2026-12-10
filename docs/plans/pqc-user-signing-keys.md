@@ -43,6 +43,9 @@ Repos surveyed: `Polymesh` develop @5823de6d, `polkadot-sdk` polymesh-v8-stable2
     not in the first step. When added, they must be non-breaking: new extrinsics and types next to
     the old ones. The v9.0 major release can then replace the old ones (§4.4).
   - Ship SDK/CLI and KMS/HSM signing first; browser wallets will lag.
+  - **[decision, 2026-12-09]** Migration is the user's choice. No fee discount for PQ bytes, no
+    PQ-only identity policy, and no classical sunset switch for now. Classical keys will most likely
+    stay supported for a long time.
   - A working proof of concept exists on local branches (§11).
 - **Acceleration** (§8): the runtime work is weeks of engineering, not quarters. The long poles are:
   - an independent audit of the verifier crate;
@@ -230,6 +233,9 @@ Consequences:
   governance only, with no node release. It is the same way of running as `native-crypto` today.
 - **Host function later**, only if benchmarks show wasm verification hurts throughput. That needs
   a node release first.
+  **Update 2026-12-10**: design for one extensible crypto host interface (new algorithms added in
+  node releases without new host functions; WASM fallback when a node lacks an algorithm) in
+  [pqc-crypto-host-interface.md](pqc-crypto-host-interface.md) (draft).
 
 **[inference]** For B and C, the risk of diverging from upstream RFC #165 is high. Option A keeps
 the PQ type local and replaceable.
@@ -241,10 +247,27 @@ the PQ type local and replaceable.
   move (the POC has a test that pins the classical encodings);
 - if upstream later adds its own PQ variant, support both rather than migrate.
 
+**Update 2026-12-10 [decision]**: move to a Polymesh-owned `MultiSignature` (in effect Option C),
+in a new crate `polymesh-signatures` in the **polymesh-api** repo, shared by the runtime and
+off-chain clients. The polkadot-sdk fork goes back to its stock branch, with no PQ changes.
+- Indices 0-3 keep `sp_runtime::MultiSignature`'s encoding; one variant per PQ scheme from index
+  200 (`MlDsa65` first).
+- Each PQ variant carries `{ public: Option<Public>, signature }`: the public key may be left out
+  (see §4.3).
+- `verify(msg, signer, keys)` takes a `PublicKeyLookup`: `()`, an `Option<MultiPublicKey>`, or a
+  closure (e.g. a storage read). It is only called when the signature has no key. The key must
+  still hash to the signer's account id, and degenerate keys (`t1 = 0`) are rejected.
+- `verify_with(.., verifier)` takes a `PqVerifier`: pure Rust by default; the runtime can supply
+  one that uses the worker module (§8), with the pure-Rust code as the fallback.
+- The `sp_runtime::traits::Verify` impl has no lookup, so it only accepts signatures that include
+  their key. A runtime newtype implementing `Verify` with the registry lookup comes with the
+  registry.
+
 ### 4.3 Account identity and public-key handling
 
 - **AccountId** = `blake2_256(domain_tag ‖ scheme_id ‖ pk)`. The domain tag makes it impossible for
-  this AccountId to equal any sr25519 pubkey or ecdsa hash. **[decision]** on the exact tag.
+  this AccountId to equal any sr25519 pubkey or ecdsa hash. POC (2026-12-10): tag
+  `"polymesh:pq-account"`, scheme id = the scheme's codec index (200 for ML-DSA-65).
 - **Public-key delivery**:
   - **(i) Inline**: pk travels in every transaction. Stateless and simple, about 5.3 KB per
     transaction.
@@ -252,11 +275,22 @@ the PQ type local and replaceable.
     transactions carry only the signature, about 3.3 KB. That saves ~1.9 KB per transaction but
     needs a storage read in the extension and a deposit.
 
-  Recommendation **[decision]**: start with (i) because it is stateless and verifiable. Add (ii)
-  if fee or size data justify it.
-- **Fees**: decide whether PQ signature bytes pay the full `TransactionByteFee`. Options: a
-  discount weight for the signature portion of `LengthToFee`, or an accepted higher cost.
-  **[decision]**. Product/economics owners should see the 0.53 POLYX figure.
+  **[decision, 2026-12-10]**: support both. The key is an `Option` inside each PQ signature
+  variant; when it is left out, the verifier gets it from a `PublicKeyLookup` (the registry
+  on-chain). A node-local cache can't replace the registry: every node must be able to verify a
+  block from chain state alone.
+- **k-of-n threshold accounts** (EC + PQ hybrids such as Polkadot's sr25519 + FN-DSA-512, and
+  ML-DSA + SLH-DSA): one `MultiSignature::Threshold` variant. Design in
+  [pqc-k-of-n-signatures.md](pqc-k-of-n-signatures.md) (draft, not implemented).
+- **Fees** **[decision, 2026-12-09]**: no fee discount. PQ transactions pay the full
+  `TransactionByteFee` for their signature and public-key bytes (about 0.53 POLYX extra per
+  transaction at current parameters). Users decide for themselves when to migrate; the protocol
+  does not subsidise it. Verification weight is still benchmarked and charged per scheme.
+  **[decision, 2026-12-10]**: transaction signatures are verified in block execution as well as
+  the pool, so each scheme's verify cost above sr25519 is added to the extrinsic's weight by a
+  runtime extrinsic wrapper (`polymesh_runtime_common::extrinsic`), not by per-call weight
+  functions. Only on-chain (non-transaction) signatures need per-scheme call weights. Details in
+  [pqc-crypto-host-interface.md](pqc-crypto-host-interface.md) §6.
 
 ### 4.4 Off-chain signatures
 
@@ -284,8 +318,11 @@ A first POC changed call 16 in place; that was reverted because it changes the c
 | EVM (eth-derived 0xEE accounts) | Move assets to a PQ Substrate account; use the EVM via `revive.call` | Yes |
 
 - **Later (not phase 1)**: add a "bind a PQ key to an existing AccountId" path (as in RFC #165 and
-  Sui aliases), plus a "disable classical key" flag. That avoids transfers but needs per-account
-  signature-scheme state checked in the extension.
+  Sui aliases). That avoids transfers but needs per-account signature-scheme state checked in the
+  extension.
+- **Not planned [decision, 2026-12-09]**: a "disable classical key" flag, a PQ-only identity policy,
+  or a classical sunset switch. Users decide when to migrate, and classical keys will most likely
+  stay supported for a long time.
 - **Long-tail recovery** for accounts that never move: a ZK proof of knowledge of the sr25519 seed
   or HDKD path (W3F roadmap) is the only route that doesn't trust a quantum attacker. Track it as
   research.
@@ -323,7 +360,7 @@ A first POC changed call 16 in place; that was reverted because it changes the c
 2. Runtime: no new pallet or extension is needed; the runtime picks up the new variant through
    `MultiSignature`. Nonce and fees use the existing extensions.
 3. On-chain signatures: deferred; non-breaking new extrinsics later (§4.4).
-4. Benchmarks and weights (`pallets/weights/src`), plus a fee policy decision.
+4. Benchmarks and weights (`pallets/weights/src`). No fee discount (decided 2026-12-09, §4.3).
 5. `spec_version` and `storage_migration_ver!` bumps; `.metadata` snapshots regenerated.
 6. polymesh-api:
    - its own `MultiSignature` with the index-200 variant (done in the POC);
@@ -356,7 +393,7 @@ Out of phase 1:
 | P2 Harden | Off-chain paths; integration tests; fee tuning; audit engagement starts | 4–8 wks (audit lead time dominates) | Audit scoped; CI green |
 | P3 Testnet | Runtime upgrade on testnet; SDK release; KMS signer; partner and custodian pilots | — | Audit report with no open high/critical findings |
 | P4 Mainnet opt-in | Governance runtime upgrade; migration guide | — | Testnet soak; Disclosure sign-off on comms |
-| P5 Rotation and deprecation | Bind-in-place, disable-classical flag, ZK recovery research, classical sunset schedule | Ongoing to the "before 2035" target | Consensus and DART tracks aligned |
+| P5 Rotation | Bind-in-place, ZK recovery research. No classical sunset is planned (decision 2026-12-09) | Ongoing | Consensus and DART tracks aligned |
 
 Dependencies that move these dates:
 - audit availability;
@@ -407,7 +444,7 @@ Taylor and David Cash.
 2. Hybrid: optional vs required, and for which account classes.
 3. ~~Verification: Option A (extension + General) vs B or C.~~ Option B for the POC
    (2026-12-09); confirm for production. Wasm vs host function.
-4. Public key inline vs registry; deposit and fee policy for PQ bytes.
+4. Public key inline vs registry; deposit for a registry. (Fee discount: decided against, 2026-12-09.)
 5. AccountId derivation tag; seed derivation path; FIPS 204 `ctx` string.
 6. Primary crate: RustCrypto `ml-dsa` vs `libcrux-ml-dsa`.
 7. Whether phase 1 includes binding a PQ key to an existing account (no transfer).
@@ -465,26 +502,26 @@ External **[src]**. Fetched by a research agent via page summaries, so re-check 
 
 ---
 
-## 11. Proof of concept (2026-12-09)
-
-Local, uncommitted branches. Nothing is pushed.
+## 11. Proof of concept (updated 2026-12-10)
 
 | Repo | Branch | Base | Content |
 |---|---|---|---|
-| `polkadot-sdk` | `pqc-multisignature-poc` | `polymesh-v8-stable2603-7` @e313b08b556 | `sp_core::ml_dsa65`; `MultiSignature`/`MultiSigner` variant 200; account id `blake2_256("polymesh:pq:ml-dsa-65:v1" ‖ pk)` |
-| `Polymesh` | `pqc-user-keys-poc` | `develop` @5823de6d | `[patch]` block pointing at the local fork (**POC only**); runtime tests `pallets/runtime/tests/src/pq_signing_test.rs`; integration tests `integration/tests/pq_signing.rs` |
-| `polymesh-api` | `pqc-signing-poc` (worktree `../polymesh-api-pqc`) | `main` @44b98ad | client `MultiSignature` copy with variant 200; `ml_dsa65` module and `KeypairSigner`; `PqSigner`; tester `pq_user()` / `AccountSigner::from_string_ml_dsa65()` |
+| `polymesh-api` | `polymesh-signatures` (worktree `../polymesh-api-signatures`, **not pushed**) | `pqc-multisignature-poc` @176aec7 | new crate `crates/polymesh-signatures`: `MultiSignature` / `MultiPublicKey` (classical 0-3 + `MlDsa65` at 200 with optional key), `ml_dsa65` (`Public`, `Signature`, `SignatureWithKey`, `Pair`, degenerate-key check), `PqScheme`, `pq_account_id`, `PublicKeyLookup`, `PqVerifier`; client re-exports it (its own copy removed); codegen maps `polymesh_signatures::{MultiSignature, MultiPublicKey}` |
+| `Polymesh` | `pqc-user-keys-poc` | `develop` @5823de6d | `Signature = polymesh_signatures::MultiSignature` (`primitives/src/lib.rs`); polkadot-sdk back on `polymesh-v8-stable2603-7`; `[patch.crates-io]` for `sp-core`/`sp-io`/`sp-runtime`; `polymesh-signatures` by local path (**POC only**); signature-weighted extrinsic wrapper `pallets/runtime/common/src/extrinsic.rs` (ML-DSA-65 extra weight is a placeholder, not benchmarked); runtime and integration tests |
+| `polymesh-dart` | `sp-io-dep` | `main` | `sp-io` from crates.io, so the fork can be updated without touching DART |
+| `polkadot-sdk` | `pqc-multisignature-poc` | `polymesh-v8-stable2603-7` @e313b08b556 | **superseded**: the PQ variant in the fork is no longer used |
 
-Runtime changes in Polymesh: none beyond the fork bump. On-chain signature types are unchanged.
+Not yet done: benchmarking the per-scheme verify weight; the on-chain key registry and the runtime `Verify` newtype that uses it; the worker
+"crypto" protocol and its benchmark; on-chain (non-transaction) signatures (deferred, non-breaking).
 
 Breaking changes (by component):
-- **Fork**: metadata/`TypeInfo` of `MultiSignature` gains a variant; any exhaustive `match` on
-  `MultiSignature`/`MultiSigner` stops compiling; `MaxEncodedLen` 66 → 5262 B; new `ml-dsa`
-  dependency tree in `sp-core`.
-- **Polymesh**: none in call encodings. Needs `spec_version` bump and `.metadata` regeneration
-  (the type registry changes). The new crates changed type inference in one test.
-- **polymesh-api**: `polymesh_api_client::MultiSignature` is now our own enum, not a re-export of
-  `sp_runtime::MultiSignature`. Code that names `sp_runtime::MultiSignature` as a `Signer::sign`
-  result must switch (`From`/`TryFrom` conversions are provided). Suggests a semver-major bump.
-- **Third-party decoders** built on crates.io `sp-runtime` can't decode PQ transactions.
-
+- **Polymesh**: none in call encodings or classical signature bytes. The metadata type path of
+  the transaction signature changes from `sp_runtime::MultiSignature` to
+  `polymesh_signatures::MultiSignature`, and its `MaxEncodedLen` grows. Needs a `spec_version`
+  bump and `.metadata` regeneration.
+- **polymesh-api**: `polymesh_api_client::MultiSignature` is the shared crate's type, not
+  `sp_runtime::MultiSignature` (`From`/`TryFrom` conversions are provided). Suggests a
+  semver-major bump.
+- **Third-party tools** that look up the signature type by path (`sp_runtime::MultiSignature`)
+  or decode with compiled-in upstream types: **not checked**, needs testing (polkadot.js,
+  Polymesh SDK, wallets).

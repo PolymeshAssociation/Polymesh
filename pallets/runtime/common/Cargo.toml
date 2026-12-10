@@ -6,6 +6,7 @@ edition = "2021"
 
 [dependencies]
 polymesh-primitives = { workspace = true, default-features = false }
+polymesh-signatures = { workspace = true, default-features = false }
 
 pallet-committee = { workspace = true, default-features = false }
 pallet-identity = { workspace = true, default-features = false }
@@ -22,6 +23,9 @@ log = "0.4.8"
 
 # Substrate
 codec = { workspace = true, default-features = false, features = ["derive"] }
+scale-info = { workspace = true, default-features = false, features = ["derive"] }
+serde = { version = "1.0.104", default-features = false }
+pallet-revive = { workspace = true, default-features = false }
 frame-election-provider-support = { workspace = true, default-features = false }
 frame-support = { workspace = true, default-features = false }
 frame-system = { workspace = true, default-features = false }
@@ -43,6 +47,7 @@ equalize = []
 only-staking = []
 default = ["std", "equalize"]
 testing = []
+try-runtime = ["sp-runtime/try-runtime", "pallet-revive/try-runtime"]
 no_std = []
 std = [
     "frame-election-provider-support/std",
@@ -58,6 +63,10 @@ std = [
     "pallet-multisig/std",
     "polymesh-transaction-payment/std",
     "polymesh-primitives/std",
+    "polymesh-signatures/std",
+    "pallet-revive/std",
+    "scale-info/std",
+    "serde/std",
     "sp-genesis-builder/std",
     "sp-io/std",
     "sp-runtime/std",
@@ -77,5 +86,6 @@ runtime-benchmarks = [
     "polymesh-transaction-payment/runtime-benchmarks",
     "pallet-transaction-payment/runtime-benchmarks",
     "polymesh-primitives/runtime-benchmarks",
+    "pallet-revive/runtime-benchmarks",
     "sp-runtime/runtime-benchmarks",
 ]

@@ -1674,7 +1674,7 @@ checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 [[package]]
 name = "binary-merkle-tree"
 version = "16.1.1"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "hash-db",
  "log",
@@ -3303,7 +3303,7 @@ dependencies = [
 [[package]]
 name = "cumulus-client-parachain-inherent"
 version = "0.23.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "async-trait",
  "cumulus-primitives-core",
@@ -3325,7 +3325,7 @@ dependencies = [
 [[package]]
 name = "cumulus-pallet-parachain-system"
 version = "0.26.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "array-bytes 6.2.3",
  "bytes",
@@ -3368,7 +3368,7 @@ dependencies = [
 [[package]]
 name = "cumulus-pallet-parachain-system-proc-macro"
 version = "0.8.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -3379,7 +3379,7 @@ dependencies = [
 [[package]]
 name = "cumulus-primitives-core"
 version = "0.24.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "parity-scale-codec",
  "polkadot-core-primitives",
@@ -3396,7 +3396,7 @@ dependencies = [
 [[package]]
 name = "cumulus-primitives-parachain-inherent"
 version = "0.24.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "async-trait",
  "cumulus-primitives-core",
@@ -3410,7 +3410,7 @@ dependencies = [
 [[package]]
 name = "cumulus-primitives-proof-size-hostfunction"
 version = "0.17.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "sp-externalities",
  "sp-runtime-interface",
@@ -3420,7 +3420,7 @@ dependencies = [
 [[package]]
 name = "cumulus-relay-chain-interface"
 version = "0.29.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "async-trait",
  "cumulus-primitives-core",
@@ -3441,7 +3441,7 @@ dependencies = [
 [[package]]
 name = "cumulus-test-relay-sproof-builder"
 version = "0.25.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "cumulus-primitives-core",
  "parity-scale-codec",
@@ -4446,7 +4446,7 @@ dependencies = [
 [[package]]
 name = "ethereum-standards"
 version = "0.1.3"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "alloy-core",
 ]
@@ -4709,7 +4709,7 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 [[package]]
 name = "fork-tree"
 version = "13.0.1"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "parity-scale-codec",
 ]
@@ -4745,7 +4745,7 @@ dependencies = [
 [[package]]
 name = "frame-benchmarking"
 version = "46.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "frame-support",
  "frame-support-procedural",
@@ -4769,7 +4769,7 @@ dependencies = [
 [[package]]
 name = "frame-benchmarking-cli"
 version = "54.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "Inflector",
  "array-bytes 6.2.3",
@@ -4851,7 +4851,7 @@ dependencies = [
 [[package]]
 name = "frame-election-provider-solution-type"
 version = "16.1.1"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -4862,7 +4862,7 @@ dependencies = [
 [[package]]
 name = "frame-election-provider-support"
 version = "46.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "frame-election-provider-solution-type",
  "frame-support",
@@ -4879,7 +4879,7 @@ dependencies = [
 [[package]]
 name = "frame-executive"
 version = "46.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "aquamarine",
  "frame-support",
@@ -4909,7 +4909,7 @@ dependencies = [
 [[package]]
 name = "frame-metadata-hash-extension"
 version = "0.14.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "array-bytes 6.2.3",
  "const-hex",
@@ -4925,7 +4925,7 @@ dependencies = [
 [[package]]
 name = "frame-storage-access-test-runtime"
 version = "0.7.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "cumulus-pallet-parachain-system",
  "parity-scale-codec",
@@ -4939,7 +4939,7 @@ dependencies = [
 [[package]]
 name = "frame-support"
 version = "46.0.1"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "aquamarine",
  "array-bytes 6.2.3",
@@ -4980,7 +4980,7 @@ dependencies = [
 [[package]]
 name = "frame-support-procedural"
 version = "37.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "Inflector",
  "cfg-expr",
@@ -5000,7 +5000,7 @@ dependencies = [
 [[package]]
 name = "frame-support-procedural-tools"
 version = "13.0.1"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "frame-support-procedural-tools-derive",
  "proc-macro-crate",
@@ -5012,7 +5012,7 @@ dependencies = [
 [[package]]
 name = "frame-support-procedural-tools-derive"
 version = "12.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -5022,7 +5022,7 @@ dependencies = [
 [[package]]
 name = "frame-system"
 version = "46.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "cfg-if",
  "docify",
@@ -5041,7 +5041,7 @@ dependencies = [
 [[package]]
 name = "frame-system-benchmarking"
 version = "46.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "frame-benchmarking",
  "frame-support",
@@ -5055,7 +5055,7 @@ dependencies = [
 [[package]]
 name = "frame-system-rpc-runtime-api"
 version = "41.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "docify",
  "parity-scale-codec",
@@ -5065,7 +5065,7 @@ dependencies = [
 [[package]]
 name = "frame-try-runtime"
 version = "0.52.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "frame-support",
  "parity-scale-codec",
@@ -7852,7 +7852,7 @@ dependencies = [
 [[package]]
 name = "mmr-gadget"
 version = "51.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "futures",
  "log",
@@ -7871,7 +7871,7 @@ dependencies = [
 [[package]]
 name = "mmr-rpc"
 version = "45.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "jsonrpsee",
  "parity-scale-codec",
@@ -8622,7 +8622,7 @@ dependencies = [
 [[package]]
 name = "pallet-asset-conversion"
 version = "28.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "frame-benchmarking",
  "frame-support",
@@ -8640,7 +8640,7 @@ dependencies = [
 [[package]]
 name = "pallet-authority-discovery"
 version = "46.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "frame-support",
  "frame-system",
@@ -8655,7 +8655,7 @@ dependencies = [
 [[package]]
 name = "pallet-authorship"
 version = "46.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "frame-support",
  "frame-system",
@@ -8668,7 +8668,7 @@ dependencies = [
 [[package]]
 name = "pallet-babe"
 version = "46.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "frame-benchmarking",
  "frame-support",
@@ -8691,7 +8691,7 @@ dependencies = [
 [[package]]
 name = "pallet-balances"
 version = "47.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "docify",
  "frame-benchmarking",
@@ -8726,7 +8726,7 @@ dependencies = [
 [[package]]
 name = "pallet-beefy"
 version = "47.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "frame-support",
  "frame-system",
@@ -8745,7 +8745,7 @@ dependencies = [
 [[package]]
 name = "pallet-beefy-mmr"
 version = "47.1.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "array-bytes 6.2.3",
  "binary-merkle-tree",
@@ -8770,7 +8770,7 @@ dependencies = [
 [[package]]
 name = "pallet-broker"
 version = "0.25.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "bitvec",
  "frame-benchmarking",
@@ -8907,7 +8907,7 @@ dependencies = [
 [[package]]
 name = "pallet-election-provider-multi-phase"
 version = "45.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "frame-benchmarking",
  "frame-election-provider-support",
@@ -8949,7 +8949,7 @@ dependencies = [
 [[package]]
 name = "pallet-grandpa"
 version = "46.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "frame-benchmarking",
  "frame-support",
@@ -9054,7 +9054,7 @@ dependencies = [
 [[package]]
 name = "pallet-im-online"
 version = "45.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "frame-benchmarking",
  "frame-support",
@@ -9073,7 +9073,7 @@ dependencies = [
 [[package]]
 name = "pallet-indices"
 version = "46.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "frame-benchmarking",
  "frame-support",
@@ -9088,7 +9088,7 @@ dependencies = [
 [[package]]
 name = "pallet-message-queue"
 version = "49.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "environmental",
  "frame-benchmarking",
@@ -9107,7 +9107,7 @@ dependencies = [
 [[package]]
 name = "pallet-migrations"
 version = "16.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "docify",
  "frame-benchmarking",
@@ -9126,7 +9126,7 @@ dependencies = [
 [[package]]
 name = "pallet-mmr"
 version = "46.0.1"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "log",
  "parity-scale-codec",
@@ -9181,7 +9181,7 @@ dependencies = [
 [[package]]
 name = "pallet-offences"
 version = "45.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "frame-support",
  "frame-system",
@@ -9295,7 +9295,7 @@ dependencies = [
 [[package]]
 name = "pallet-preimage"
 version = "46.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "frame-benchmarking",
  "frame-support",
@@ -9380,7 +9380,7 @@ dependencies = [
 [[package]]
 name = "pallet-revive"
 version = "0.13.1"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "alloy-consensus",
  "alloy-core",
@@ -9432,7 +9432,7 @@ dependencies = [
 [[package]]
 name = "pallet-revive-fixtures"
 version = "0.10.1"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "alloy-core",
  "anyhow",
@@ -9449,7 +9449,7 @@ dependencies = [
 [[package]]
 name = "pallet-revive-proc-macro"
 version = "0.7.4"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -9459,7 +9459,7 @@ dependencies = [
 [[package]]
 name = "pallet-revive-uapi"
 version = "0.11.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "alloy-core",
  "bitflags 1.3.2",
@@ -9474,7 +9474,7 @@ dependencies = [
 [[package]]
 name = "pallet-scheduler"
 version = "47.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "docify",
  "frame-benchmarking",
@@ -9491,7 +9491,7 @@ dependencies = [
 [[package]]
 name = "pallet-session"
 version = "46.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "frame-support",
  "frame-system",
@@ -9513,7 +9513,7 @@ dependencies = [
 [[package]]
 name = "pallet-session-benchmarking"
 version = "46.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "frame-benchmarking",
  "frame-support",
@@ -9562,7 +9562,7 @@ dependencies = [
 [[package]]
 name = "pallet-staking"
 version = "46.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "frame-benchmarking",
  "frame-election-provider-support",
@@ -9584,7 +9584,7 @@ dependencies = [
 [[package]]
 name = "pallet-staking-reward-curve"
 version = "12.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -9595,7 +9595,7 @@ dependencies = [
 [[package]]
 name = "pallet-staking-runtime-api"
 version = "31.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "parity-scale-codec",
  "sp-api",
@@ -9662,7 +9662,7 @@ dependencies = [
 [[package]]
 name = "pallet-sudo"
 version = "46.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "docify",
  "frame-benchmarking",
@@ -9677,7 +9677,7 @@ dependencies = [
 [[package]]
 name = "pallet-timestamp"
 version = "45.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "docify",
  "frame-benchmarking",
@@ -9695,7 +9695,7 @@ dependencies = [
 [[package]]
 name = "pallet-transaction-payment"
 version = "46.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "frame-benchmarking",
  "frame-support",
@@ -10283,7 +10283,7 @@ dependencies = [
 [[package]]
 name = "polkadot-core-primitives"
 version = "22.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "parity-scale-codec",
  "scale-info",
@@ -10294,7 +10294,7 @@ dependencies = [
 [[package]]
 name = "polkadot-node-metrics"
 version = "29.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "bs58",
  "futures",
@@ -10311,7 +10311,7 @@ dependencies = [
 [[package]]
 name = "polkadot-node-network-protocol"
 version = "29.0.1"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "async-channel 1.9.0",
  "async-trait",
@@ -10336,7 +10336,7 @@ dependencies = [
 [[package]]
 name = "polkadot-node-primitives"
 version = "24.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "bitvec",
  "bounded-vec",
@@ -10360,7 +10360,7 @@ dependencies = [
 [[package]]
 name = "polkadot-node-subsystem-types"
 version = "29.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "async-trait",
  "derive_more 0.99.20",
@@ -10388,7 +10388,7 @@ dependencies = [
 [[package]]
 name = "polkadot-overseer"
 version = "29.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "async-trait",
  "futures",
@@ -10408,7 +10408,7 @@ dependencies = [
 [[package]]
 name = "polkadot-parachain-primitives"
 version = "21.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "array-bytes 6.2.3",
  "bounded-collections",
@@ -10425,7 +10425,7 @@ dependencies = [
 [[package]]
 name = "polkadot-primitives"
 version = "23.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "bitvec",
  "bounded-collections",
@@ -10454,7 +10454,7 @@ dependencies = [
 [[package]]
 name = "polkadot-runtime-metrics"
 version = "26.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "bs58",
  "frame-benchmarking",
@@ -10466,7 +10466,7 @@ dependencies = [
 [[package]]
 name = "polkadot-runtime-parachains"
 version = "25.0.1"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "bitflags 1.3.2",
  "bitvec",
@@ -10515,7 +10515,7 @@ dependencies = [
 [[package]]
 name = "polkadot-sdk-frame"
 version = "0.15.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "docify",
  "frame-benchmarking",
@@ -10550,7 +10550,7 @@ dependencies = [
 [[package]]
 name = "polkadot-statement-table"
 version = "24.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "parity-scale-codec",
  "polkadot-primitives",
@@ -11109,6 +11109,7 @@ dependencies = [
  "pallet-timestamp",
  "parity-scale-codec",
  "polymesh-primitives-derive",
+ "polymesh-signatures",
  "rand 0.8.8",
  "rand_core 0.6.4",
  "rustc-hex",
@@ -11156,10 +11157,14 @@ dependencies = [
  "pallet-migrations",
  "pallet-multisig",
  "pallet-relayer",
+ "pallet-revive",
  "pallet-transaction-payment",
  "parity-scale-codec",
  "polymesh-primitives",
+ "polymesh-signatures",
  "polymesh-transaction-payment",
+ "scale-info",
+ "serde",
  "smallvec",
  "sp-consensus-grandpa",
  "sp-genesis-builder",
@@ -11519,6 +11524,7 @@ dependencies = [
  "polymesh-primitives",
  "polymesh-runtime-common",
  "polymesh-runtime-develop",
+ "polymesh-signatures",
  "polymesh-transaction-payment",
  "polymesh-weights",
  "rand 0.8.8",
@@ -11547,6 +11553,21 @@ dependencies = [
  "sp-version",
  "substrate-test-utils",
  "wat",
+]
+
+[[package]]
+name = "polymesh-signatures"
+version = "0.1.0"
+source = "git+https://github.com/PolymeshAssociation/polymesh-api?branch=pqc-multisignature-poc#66bf9974ecca7ab297b99bd5f696035258efd084"
+dependencies = [
+ "hex",
+ "ml-dsa",
+ "parity-scale-codec",
+ "scale-info",
+ "serde",
+ "sp-core",
+ "sp-io",
+ "sp-runtime",
 ]
 
 [[package]]
@@ -13422,7 +13443,7 @@ dependencies = [
 [[package]]
 name = "sc-allocator"
 version = "36.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "log",
  "sp-core",
@@ -13433,7 +13454,7 @@ dependencies = [
 [[package]]
 name = "sc-authority-discovery"
 version = "0.56.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "async-trait",
  "futures",
@@ -13465,7 +13486,7 @@ dependencies = [
 [[package]]
 name = "sc-basic-authorship"
 version = "0.54.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "futures",
  "log",
@@ -13488,7 +13509,7 @@ dependencies = [
 [[package]]
 name = "sc-block-builder"
 version = "0.49.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "parity-scale-codec",
  "sp-api",
@@ -13503,7 +13524,7 @@ dependencies = [
 [[package]]
 name = "sc-chain-spec"
 version = "49.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "array-bytes 6.2.3",
  "docify",
@@ -13529,7 +13550,7 @@ dependencies = [
 [[package]]
 name = "sc-chain-spec-derive"
 version = "12.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -13540,7 +13561,7 @@ dependencies = [
 [[package]]
 name = "sc-cli"
 version = "0.58.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "array-bytes 6.2.3",
  "bip39",
@@ -13582,7 +13603,7 @@ dependencies = [
 [[package]]
 name = "sc-client-api"
 version = "45.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "fnv",
  "futures",
@@ -13608,7 +13629,7 @@ dependencies = [
 [[package]]
 name = "sc-client-db"
 version = "0.52.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "hash-db",
  "kvdb",
@@ -13636,7 +13657,7 @@ dependencies = [
 [[package]]
 name = "sc-consensus"
 version = "0.55.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "async-trait",
  "futures",
@@ -13659,7 +13680,7 @@ dependencies = [
 [[package]]
 name = "sc-consensus-babe"
 version = "0.56.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "async-trait",
  "fork-tree",
@@ -13696,7 +13717,7 @@ dependencies = [
 [[package]]
 name = "sc-consensus-babe-rpc"
 version = "0.56.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "futures",
  "jsonrpsee",
@@ -13718,7 +13739,7 @@ dependencies = [
 [[package]]
 name = "sc-consensus-beefy"
 version = "35.0.1"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "array-bytes 6.2.3",
  "async-channel 1.9.0",
@@ -13752,7 +13773,7 @@ dependencies = [
 [[package]]
 name = "sc-consensus-beefy-rpc"
 version = "35.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "futures",
  "jsonrpsee",
@@ -13772,7 +13793,7 @@ dependencies = [
 [[package]]
 name = "sc-consensus-epochs"
 version = "0.55.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "fork-tree",
  "parity-scale-codec",
@@ -13785,7 +13806,7 @@ dependencies = [
 [[package]]
 name = "sc-consensus-grandpa"
 version = "0.41.1"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "ahash 0.8.12",
  "array-bytes 6.2.3",
@@ -13830,7 +13851,7 @@ dependencies = [
 [[package]]
 name = "sc-consensus-grandpa-rpc"
 version = "0.41.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "finality-grandpa",
  "futures",
@@ -13850,7 +13871,7 @@ dependencies = [
 [[package]]
 name = "sc-consensus-slots"
 version = "0.55.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "async-trait",
  "futures",
@@ -13874,7 +13895,7 @@ dependencies = [
 [[package]]
 name = "sc-executor"
 version = "0.48.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "parity-scale-codec",
  "parking_lot 0.12.5",
@@ -13897,7 +13918,7 @@ dependencies = [
 [[package]]
 name = "sc-executor-common"
 version = "0.44.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "polkavm 0.31.0",
  "sc-allocator",
@@ -13910,7 +13931,7 @@ dependencies = [
 [[package]]
 name = "sc-executor-polkavm"
 version = "0.41.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "log",
  "polkavm 0.31.0",
@@ -13922,7 +13943,7 @@ dependencies = [
 [[package]]
 name = "sc-executor-wasmtime"
 version = "0.44.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "anyhow",
  "log",
@@ -13938,7 +13959,7 @@ dependencies = [
 [[package]]
 name = "sc-informant"
 version = "0.55.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "console",
  "futures",
@@ -13954,7 +13975,7 @@ dependencies = [
 [[package]]
 name = "sc-keystore"
 version = "40.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "array-bytes 6.2.3",
  "parking_lot 0.12.5",
@@ -13968,7 +13989,7 @@ dependencies = [
 [[package]]
 name = "sc-mixnet"
 version = "0.26.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "array-bytes 6.2.3",
  "arrayvec 0.7.8",
@@ -13996,7 +14017,7 @@ dependencies = [
 [[package]]
 name = "sc-network"
 version = "0.56.1"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "array-bytes 6.2.3",
  "async-channel 1.9.0",
@@ -14045,7 +14066,7 @@ dependencies = [
 [[package]]
 name = "sc-network-common"
 version = "0.53.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "bitflags 1.3.2",
  "parity-scale-codec",
@@ -14055,7 +14076,7 @@ dependencies = [
 [[package]]
 name = "sc-network-gossip"
 version = "0.56.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "ahash 0.8.12",
  "futures",
@@ -14074,7 +14095,7 @@ dependencies = [
 [[package]]
 name = "sc-network-light"
 version = "0.55.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "array-bytes 6.2.3",
  "async-channel 1.9.0",
@@ -14095,7 +14116,7 @@ dependencies = [
 [[package]]
 name = "sc-network-statement"
 version = "0.38.1"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "array-bytes 6.2.3",
  "async-channel 1.9.0",
@@ -14118,7 +14139,7 @@ dependencies = [
 [[package]]
 name = "sc-network-sync"
 version = "0.55.1"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "array-bytes 6.2.3",
  "async-channel 1.9.0",
@@ -14152,7 +14173,7 @@ dependencies = [
 [[package]]
 name = "sc-network-transactions"
 version = "0.55.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "array-bytes 6.2.3",
  "futures",
@@ -14171,7 +14192,7 @@ dependencies = [
 [[package]]
 name = "sc-network-types"
 version = "0.20.2"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "bs58",
  "bytes",
@@ -14192,7 +14213,7 @@ dependencies = [
 [[package]]
 name = "sc-offchain"
 version = "51.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "bytes",
  "fnv",
@@ -14226,7 +14247,7 @@ dependencies = [
 [[package]]
 name = "sc-proposer-metrics"
 version = "0.20.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "log",
  "substrate-prometheus-endpoint",
@@ -14235,7 +14256,7 @@ dependencies = [
 [[package]]
 name = "sc-rpc"
 version = "51.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "async-channel 1.9.0",
  "futures",
@@ -14269,7 +14290,7 @@ dependencies = [
 [[package]]
 name = "sc-rpc-api"
 version = "0.55.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "jsonrpsee",
  "parity-scale-codec",
@@ -14290,7 +14311,7 @@ dependencies = [
 [[package]]
 name = "sc-rpc-server"
 version = "28.1.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "dyn-clone",
  "forwarded-header-value",
@@ -14314,7 +14335,7 @@ dependencies = [
 [[package]]
 name = "sc-rpc-spec-v2"
 version = "0.56.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "array-bytes 6.2.3",
  "futures",
@@ -14347,7 +14368,7 @@ dependencies = [
 [[package]]
 name = "sc-runtime-utilities"
 version = "0.8.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "parity-scale-codec",
  "sc-executor",
@@ -14362,7 +14383,7 @@ dependencies = [
 [[package]]
 name = "sc-service"
 version = "0.57.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "async-trait",
  "directories",
@@ -14426,7 +14447,7 @@ dependencies = [
 [[package]]
 name = "sc-state-db"
 version = "0.42.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "log",
  "parity-scale-codec",
@@ -14437,7 +14458,7 @@ dependencies = [
 [[package]]
 name = "sc-statement-store"
 version = "27.0.1"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "async-channel 1.9.0",
  "futures",
@@ -14462,7 +14483,7 @@ dependencies = [
 [[package]]
 name = "sc-storage-monitor"
 version = "0.28.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "clap",
  "fs4",
@@ -14475,7 +14496,7 @@ dependencies = [
 [[package]]
 name = "sc-sync-state-rpc"
 version = "0.56.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "jsonrpsee",
  "parity-scale-codec",
@@ -14494,7 +14515,7 @@ dependencies = [
 [[package]]
 name = "sc-sysinfo"
 version = "47.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "derive_more 0.99.20",
  "futures",
@@ -14514,7 +14535,7 @@ dependencies = [
 [[package]]
 name = "sc-telemetry"
 version = "30.0.1"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "chrono",
  "futures",
@@ -14533,7 +14554,7 @@ dependencies = [
 [[package]]
 name = "sc-tracing"
 version = "45.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "chrono",
  "console",
@@ -14561,7 +14582,7 @@ dependencies = [
 [[package]]
 name = "sc-tracing-proc-macro"
 version = "11.1.1"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -14572,7 +14593,7 @@ dependencies = [
 [[package]]
 name = "sc-transaction-pool"
 version = "45.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "async-trait",
  "futures",
@@ -14604,7 +14625,7 @@ dependencies = [
 [[package]]
 name = "sc-transaction-pool-api"
 version = "44.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "async-trait",
  "futures",
@@ -14622,7 +14643,7 @@ dependencies = [
 [[package]]
 name = "sc-utils"
 version = "20.1.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "async-channel 1.9.0",
  "futures",
@@ -15607,7 +15628,7 @@ dependencies = [
 [[package]]
 name = "sp-api"
 version = "41.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "docify",
  "hash-db",
@@ -15629,7 +15650,7 @@ dependencies = [
 [[package]]
 name = "sp-api-proc-macro"
 version = "27.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "Inflector",
  "blake2 0.10.6",
@@ -15643,7 +15664,7 @@ dependencies = [
 [[package]]
 name = "sp-application-crypto"
 version = "45.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "parity-scale-codec",
  "scale-info",
@@ -15655,7 +15676,7 @@ dependencies = [
 [[package]]
 name = "sp-arithmetic"
 version = "28.0.1"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "docify",
  "integer-sqrt",
@@ -15669,7 +15690,7 @@ dependencies = [
 [[package]]
 name = "sp-authority-discovery"
 version = "41.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "parity-scale-codec",
  "scale-info",
@@ -15681,7 +15702,7 @@ dependencies = [
 [[package]]
 name = "sp-block-builder"
 version = "41.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "sp-api",
  "sp-inherents",
@@ -15691,7 +15712,7 @@ dependencies = [
 [[package]]
 name = "sp-blockchain"
 version = "44.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "futures",
  "parity-scale-codec",
@@ -15710,7 +15731,7 @@ dependencies = [
 [[package]]
 name = "sp-consensus"
 version = "0.47.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "async-trait",
  "futures",
@@ -15727,7 +15748,7 @@ dependencies = [
 [[package]]
 name = "sp-consensus-aura"
 version = "0.47.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "async-trait",
  "parity-scale-codec",
@@ -15743,7 +15764,7 @@ dependencies = [
 [[package]]
 name = "sp-consensus-babe"
 version = "0.47.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "async-trait",
  "parity-scale-codec",
@@ -15761,7 +15782,7 @@ dependencies = [
 [[package]]
 name = "sp-consensus-beefy"
 version = "29.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "parity-scale-codec",
  "scale-info",
@@ -15781,7 +15802,7 @@ dependencies = [
 [[package]]
 name = "sp-consensus-grandpa"
 version = "28.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "finality-grandpa",
  "log",
@@ -15798,7 +15819,7 @@ dependencies = [
 [[package]]
 name = "sp-consensus-slots"
 version = "0.47.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "parity-scale-codec",
  "scale-info",
@@ -15809,7 +15830,7 @@ dependencies = [
 [[package]]
 name = "sp-core"
 version = "40.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "ark-vrf",
  "array-bytes 6.2.3",
@@ -15829,7 +15850,6 @@ dependencies = [
  "libsecp256k1",
  "log",
  "merlin",
- "ml-dsa",
  "parity-scale-codec",
  "parking_lot 0.12.5",
  "paste",
@@ -15857,7 +15877,7 @@ dependencies = [
 [[package]]
 name = "sp-crypto-hashing"
 version = "0.1.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "blake2b_simd",
  "byteorder",
@@ -15870,7 +15890,7 @@ dependencies = [
 [[package]]
 name = "sp-crypto-hashing-proc-macro"
 version = "0.1.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "quote",
  "sp-crypto-hashing",
@@ -15880,7 +15900,7 @@ dependencies = [
 [[package]]
 name = "sp-database"
 version = "10.0.1"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "kvdb",
  "kvdb-rocksdb",
@@ -15890,7 +15910,7 @@ dependencies = [
 [[package]]
 name = "sp-debug-derive"
 version = "15.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "proc-macro-warning",
  "proc-macro2",
@@ -15901,7 +15921,7 @@ dependencies = [
 [[package]]
 name = "sp-externalities"
 version = "0.32.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "environmental",
  "parity-scale-codec",
@@ -15911,7 +15931,7 @@ dependencies = [
 [[package]]
 name = "sp-genesis-builder"
 version = "0.22.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "parity-scale-codec",
  "scale-info",
@@ -15923,7 +15943,7 @@ dependencies = [
 [[package]]
 name = "sp-inherents"
 version = "41.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "async-trait",
  "impl-trait-for-tuples",
@@ -15936,7 +15956,7 @@ dependencies = [
 [[package]]
 name = "sp-io"
 version = "45.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "bytes",
  "docify",
@@ -15962,7 +15982,7 @@ dependencies = [
 [[package]]
 name = "sp-keyring"
 version = "46.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "sp-core",
  "sp-runtime",
@@ -15972,7 +15992,7 @@ dependencies = [
 [[package]]
 name = "sp-keystore"
 version = "0.46.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "parity-scale-codec",
  "parking_lot 0.12.5",
@@ -15983,7 +16003,7 @@ dependencies = [
 [[package]]
 name = "sp-maybe-compressed-blob"
 version = "11.1.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "thiserror 1.0.69",
  "zstd 0.12.4",
@@ -15992,7 +16012,7 @@ dependencies = [
 [[package]]
 name = "sp-metadata-ir"
 version = "0.12.3"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "frame-metadata",
  "parity-scale-codec",
@@ -16002,7 +16022,7 @@ dependencies = [
 [[package]]
 name = "sp-mixnet"
 version = "0.19.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "parity-scale-codec",
  "scale-info",
@@ -16013,7 +16033,7 @@ dependencies = [
 [[package]]
 name = "sp-mmr-primitives"
 version = "41.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "log",
  "parity-scale-codec",
@@ -16030,7 +16050,7 @@ dependencies = [
 [[package]]
 name = "sp-npos-elections"
 version = "41.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "parity-scale-codec",
  "scale-info",
@@ -16043,7 +16063,7 @@ dependencies = [
 [[package]]
 name = "sp-offchain"
 version = "41.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "sp-api",
  "sp-core",
@@ -16053,7 +16073,7 @@ dependencies = [
 [[package]]
 name = "sp-panic-handler"
 version = "13.0.2"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "backtrace",
  "regex",
@@ -16062,7 +16082,7 @@ dependencies = [
 [[package]]
 name = "sp-rpc"
 version = "38.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "rustc-hash 1.1.0",
  "serde",
@@ -16072,7 +16092,7 @@ dependencies = [
 [[package]]
 name = "sp-runtime"
 version = "46.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "binary-merkle-tree",
  "bytes",
@@ -16103,7 +16123,7 @@ dependencies = [
 [[package]]
 name = "sp-runtime-interface"
 version = "34.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "bytes",
  "impl-trait-for-tuples",
@@ -16121,7 +16141,7 @@ dependencies = [
 [[package]]
 name = "sp-runtime-interface-proc-macro"
 version = "21.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "Inflector",
  "expander",
@@ -16134,7 +16154,7 @@ dependencies = [
 [[package]]
 name = "sp-session"
 version = "43.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "parity-scale-codec",
  "scale-info",
@@ -16148,7 +16168,7 @@ dependencies = [
 [[package]]
 name = "sp-staking"
 version = "43.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "impl-trait-for-tuples",
  "parity-scale-codec",
@@ -16161,7 +16181,7 @@ dependencies = [
 [[package]]
 name = "sp-state-machine"
 version = "0.50.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "hash-db",
  "log",
@@ -16181,7 +16201,7 @@ dependencies = [
 [[package]]
 name = "sp-statement-store"
 version = "25.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "aes-gcm",
  "curve25519-dalek",
@@ -16207,12 +16227,12 @@ dependencies = [
 [[package]]
 name = "sp-std"
 version = "14.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 
 [[package]]
 name = "sp-storage"
 version = "23.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "impl-serde",
  "parity-scale-codec",
@@ -16224,7 +16244,7 @@ dependencies = [
 [[package]]
 name = "sp-timestamp"
 version = "41.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "async-trait",
  "parity-scale-codec",
@@ -16236,7 +16256,7 @@ dependencies = [
 [[package]]
 name = "sp-tracing"
 version = "19.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "parity-scale-codec",
  "regex",
@@ -16248,7 +16268,7 @@ dependencies = [
 [[package]]
 name = "sp-transaction-pool"
 version = "41.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "sp-api",
  "sp-runtime",
@@ -16257,7 +16277,7 @@ dependencies = [
 [[package]]
 name = "sp-transaction-storage-proof"
 version = "41.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "async-trait",
  "parity-scale-codec",
@@ -16272,7 +16292,7 @@ dependencies = [
 [[package]]
 name = "sp-trie"
 version = "43.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "ahash 0.8.12",
  "foldhash 0.1.5",
@@ -16297,7 +16317,7 @@ dependencies = [
 [[package]]
 name = "sp-version"
 version = "44.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "impl-serde",
  "parity-scale-codec",
@@ -16315,7 +16335,7 @@ dependencies = [
 [[package]]
 name = "sp-version-proc-macro"
 version = "15.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "parity-scale-codec",
  "proc-macro-warning",
@@ -16327,7 +16347,7 @@ dependencies = [
 [[package]]
 name = "sp-wasm-interface"
 version = "24.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "anyhow",
  "impl-trait-for-tuples",
@@ -16339,7 +16359,7 @@ dependencies = [
 [[package]]
 name = "sp-weights"
 version = "34.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "bounded-collections",
  "parity-scale-codec",
@@ -16434,7 +16454,7 @@ dependencies = [
 [[package]]
 name = "staging-xcm"
 version = "22.0.1"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "array-bytes 6.2.3",
  "bounded-collections",
@@ -16455,7 +16475,7 @@ dependencies = [
 [[package]]
 name = "staging-xcm-builder"
 version = "26.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "environmental",
  "frame-support",
@@ -16479,7 +16499,7 @@ dependencies = [
 [[package]]
 name = "staging-xcm-executor"
 version = "25.2.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "environmental",
  "frame-benchmarking",
@@ -16580,7 +16600,7 @@ dependencies = [
 [[package]]
 name = "substrate-bip39"
 version = "0.6.1"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "hmac 0.12.1",
  "pbkdf2",
@@ -16605,12 +16625,12 @@ dependencies = [
 [[package]]
 name = "substrate-build-script-utils"
 version = "11.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 
 [[package]]
 name = "substrate-frame-rpc-system"
 version = "50.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "docify",
  "frame-system-rpc-runtime-api",
@@ -16630,7 +16650,7 @@ dependencies = [
 [[package]]
 name = "substrate-prometheus-endpoint"
 version = "0.17.7"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "http-body-util",
  "hyper 1.12.0",
@@ -16644,12 +16664,12 @@ dependencies = [
 [[package]]
 name = "substrate-test-utils"
 version = "3.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 
 [[package]]
 name = "substrate-wasm-builder"
 version = "32.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "array-bytes 6.2.3",
  "build-helper",
@@ -17506,7 +17526,7 @@ dependencies = [
 [[package]]
 name = "tracing-gum"
 version = "24.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "coarsetime",
  "polkadot-primitives",
@@ -17517,7 +17537,7 @@ dependencies = [
 [[package]]
 name = "tracing-gum-proc-macro"
 version = "5.0.0"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "expander",
  "proc-macro-crate",
@@ -19540,7 +19560,7 @@ dependencies = [
 [[package]]
 name = "xcm-procedural"
 version = "11.0.2"
-source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=pqc-multisignature-poc#87f20405208f1ea6e46ff41285564480947b8d61"
+source = "git+https://github.com/PolymeshAssociation/polkadot-sdk?branch=polymesh-v8-stable2603-7#e313b08b5568c2d5b213ba1fd270fb4ed73fbeae"
 dependencies = [
  "Inflector",
  "proc-macro2",

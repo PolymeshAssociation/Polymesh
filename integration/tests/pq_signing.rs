@@ -1,8 +1,8 @@
 //! PQC POC: transactions signed with post-quantum (ML-DSA-65) keys, against a live node.
 //!
-//! Needs a node built from Polymesh branch `pqc-user-keys-poc` (polkadot-sdk fork branch
-//! `pqc-multisignature-poc`) and `polymesh-api` branch `pqc-signing-poc`.  Older nodes reject
-//! these transactions: they cannot decode `MultiSignature` variant 200.
+//! Needs a node built from Polymesh branch `pqc-user-keys-poc`, whose runtime `Signature` is
+//! `polymesh_signatures::MultiSignature` (polymesh-api branch `polymesh-signatures`).  Older
+//! nodes reject these transactions: they cannot decode `MultiSignature` variant 200.
 #[cfg(feature = "current_release")]
 mod pq_signing_tests {
     use anyhow::Result;
