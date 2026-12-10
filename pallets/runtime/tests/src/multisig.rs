@@ -53,7 +53,7 @@ fn make_multisig_primary(primary: User, ms_address: AccountId) -> DispatchResult
         None,
     )?;
     let ms_origin = Origin::signed(ms_address);
-    Identity::rotate_primary_key_to_secondary(ms_origin, auth_id)?;
+    Identity::rotate_primary_key_to_secondary(ms_origin, auth_id).map_err(|e| e.error)?;
     Ok(())
 }
 

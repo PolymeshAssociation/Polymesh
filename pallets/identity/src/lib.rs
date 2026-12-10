@@ -160,6 +160,25 @@ pub trait WeightInfo {
         )
     }
 
+    /// Upper bound of `permissions_cost_perms` for any `Permissions` value accepted by
+    /// `ensure_perms_length_limited`.
+    ///
+    /// Used when the permissions are not part of the call (e.g. they are stored in an
+    /// authorization), so the pre-dispatch weight must cover the worst case.
+    fn permissions_cost_max() -> Weight {
+        Self::permissions_cost(
+            MAX_ASSETS as u32,
+            MAX_PORTFOLIOS as u32,
+            MAX_PALLETS as u32,
+            MAX_EXTRINSICS as u32,
+        )
+    }
+
+    /// Actual complexity cost of `perms`, capped at `permissions_cost_max`.
+    fn permissions_cost_capped(perms: &Permissions) -> Weight {
+        Self::permissions_cost_perms(perms).min(Self::permissions_cost_max())
+    }
+
     fn freeze_secondary_keys() -> Weight;
     fn unfreeze_secondary_keys() -> Weight;
     fn add_authorization() -> Weight;
@@ -187,6 +206,26 @@ pub trait WeightInfo {
         perms.fold(len_cost, |cost, key| {
             cost.saturating_add(Self::permissions_cost_perms(key))
         })
+    }
+
+    /// Add complexity cost of Permissions to `cdd_register_did` extrinsics.
+    fn cdd_register_did_full<AccountId>(secondary_keys: &[SecondaryKey<AccountId>]) -> Weight {
+        let len_cost = Self::cdd_register_did(secondary_keys.len() as u32);
+        secondary_keys.iter().fold(len_cost, |cost, sk| {
+            cost.saturating_add(Self::permissions_cost_perms(&sk.permissions))
+        })
+    }
+
+    /// Worst-case weight of `join_identity_as_key`, including the cost of the
+    /// permissions stored in the authorization.
+    fn join_identity_as_key_full() -> Weight {
+        Self::join_identity_as_key().saturating_add(Self::permissions_cost_max())
+    }
+
+    /// Worst-case weight of `rotate_primary_key_to_secondary`, including the cost of the
+    /// permissions stored in the authorization.
+    fn rotate_primary_key_to_secondary_full() -> Weight {
+        Self::rotate_primary_key_to_secondary().saturating_add(Self::permissions_cost_max())
     }
 
     /// Add complexity cost of Permissions to `add_authorization` extrinsic.
@@ -592,7 +631,7 @@ pub mod pallet {
             since = "8.0.0",
             note = "Use `register_did` instead. CDD claims are no longer enforced."
         )]
-        #[pallet::weight(<T as Config>::WeightInfo::cdd_register_did(secondary_keys.len() as u32))]
+        #[pallet::weight(<T as Config>::WeightInfo::cdd_register_did_full::<T::AccountId>(&secondary_keys))]
         #[pallet::call_index(0)]
         pub fn cdd_register_did(
             origin: OriginFor<T>,
@@ -622,10 +661,17 @@ pub mod pallet {
         }
 
         /// Join an identity as a secondary key.
-        #[pallet::weight(<T as Config>::WeightInfo::join_identity_as_key())]
+        #[pallet::weight(<T as Config>::WeightInfo::join_identity_as_key_full())]
         #[pallet::call_index(4)]
-        pub fn join_identity_as_key(origin: OriginFor<T>, auth_id: u64) -> DispatchResult {
-            Self::join_identity(origin, auth_id)
+        pub fn join_identity_as_key(
+            origin: OriginFor<T>,
+            auth_id: u64,
+        ) -> DispatchResultWithPostInfo {
+            let perms_cost = Self::base_join_identity(origin, auth_id)?;
+            Ok(
+                Some(<T as Config>::WeightInfo::join_identity_as_key().saturating_add(perms_cost))
+                    .into(),
+            )
         }
 
         /// Leave the secondary key's identity.
@@ -765,13 +811,18 @@ pub mod pallet {
         ///
         /// # Arguments
         /// * `auth_id` Authorization from the owner who initiated the change
-        #[pallet::weight(<T as Config>::WeightInfo::rotate_primary_key_to_secondary())]
+        #[pallet::weight(<T as Config>::WeightInfo::rotate_primary_key_to_secondary_full())]
         #[pallet::call_index(15)]
         pub fn rotate_primary_key_to_secondary(
             origin: OriginFor<T>,
             auth_id: u64,
-        ) -> DispatchResult {
-            Self::base_rotate_primary_key_to_secondary(origin, auth_id)
+        ) -> DispatchResultWithPostInfo {
+            let perms_cost = Self::base_rotate_primary_key_to_secondary(origin, auth_id)?;
+            Ok(Some(
+                <T as Config>::WeightInfo::rotate_primary_key_to_secondary()
+                    .saturating_add(perms_cost),
+            )
+            .into())
         }
 
         /// Adds secondary keys to target identity `id`.
@@ -852,7 +903,7 @@ pub mod pallet {
             since = "8.0.0",
             note = "Use `register_did` instead. CDD claims are no longer enforced."
         )]
-        #[pallet::weight(<T as Config>::WeightInfo::cdd_register_did(secondary_keys.len() as u32))]
+        #[pallet::weight(<T as Config>::WeightInfo::cdd_register_did_full::<T::AccountId>(&secondary_keys))]
         #[pallet::call_index(20)]
         pub fn cdd_register_did_with_cdd(
             origin: OriginFor<T>,
