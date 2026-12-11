@@ -88,6 +88,13 @@ pub mod pallet {
         type SubsidyCallFilter: frame_support::traits::Contains<
             <Self as frame_system::Config>::RuntimeCall,
         >;
+        /// Calls a subsidised user key may submit but must pay for itself, e.g. `remove_subsidy`.
+        ///
+        /// Must also match these calls when wrapped (e.g. in `Revive::eth_substrate_call`),
+        /// or Ethereum-key accounts could not submit them while subsidised.
+        type SelfPaidCallFilter: frame_support::traits::Contains<
+            <Self as frame_system::Config>::RuntimeCall,
+        >;
     }
 
     #[pallet::event]
@@ -629,16 +636,13 @@ where
         // Check if the call is allowed to be subsidised.
         if T::SubsidyCallFilter::contains(call) {
             Ok(true)
+        } else if T::SelfPaidCallFilter::contains(call) {
+            // The user key needs to pay for e.g. the `remove_subsidy` call.
+            Ok(false)
         } else {
-            let metadata = call.get_call_metadata();
-            if metadata.pallet_name == "Relayer" {
-                // The user key needs to pay for `remove_subsidy` call.
-                Ok(false)
-            } else {
-                Err(InvalidTransaction::Custom(
-                    TransactionError::PalletNotSubsidised as u8,
-                ))
-            }
+            Err(InvalidTransaction::Custom(
+                TransactionError::PalletNotSubsidised as u8,
+            ))
         }
     }
 }
