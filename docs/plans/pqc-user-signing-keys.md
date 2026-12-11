@@ -219,6 +219,9 @@ Consequences:
   root). This matches what the DART PQ design already picked (`adoption/technical/PQ_DART_DESIGN.md`
   §5.6).
 - FN-DSA is deferred until FIPS 206 is final.
+  **Update 2026-12-10 [decision]**: FN-DSA-512 is included alongside ML-DSA-65 and ML-DSA-87 in
+  the POC (codec index 202, provisional encoding; see
+  [pqc-k-of-n-signatures.md](pqc-k-of-n-signatures.md) §2).
 
 ### 4.2 How the chain verifies
 
@@ -446,7 +449,8 @@ Taylor and David Cash.
    (2026-12-09); confirm for production. Wasm vs host function.
 4. Public key inline vs registry; deposit for a registry. (Fee discount: decided against, 2026-12-09.)
 5. AccountId derivation tag; seed derivation path; FIPS 204 `ctx` string.
-6. Primary crate: RustCrypto `ml-dsa` vs `libcrux-ml-dsa`.
+6. Primary crate: RustCrypto `ml-dsa` vs `libcrux-ml-dsa`. The POC switched to `libcrux-ml-dsa`
+   0.0.13 (2026-12-10), with differential tests against `ml-dsa` 0.1.2.
 7. Whether phase 1 includes binding a PQ key to an existing account (no transfer).
 8. Whether to align with Polkadot RFC #165 now, or ship independently and adapt later.
 
@@ -506,13 +510,14 @@ External **[src]**. Fetched by a research agent via page summaries, so re-check 
 
 | Repo | Branch | Base | Content |
 |---|---|---|---|
-| `polymesh-api` | `pqc-multisignature-poc` | `main` | new crate `crates/polymesh-signatures`: `MultiSignature` / `MultiPublicKey` (classical 0-3 + `MlDsa65` at 200 with optional key), `ml_dsa65` (`Public`, `Signature`, `SignatureWithKey`, `Pair`, degenerate-key check), `PqScheme`, `pq_account_id`, `PublicKeyLookup`, `PqVerifier`; client re-exports it (its own copy removed); codegen maps `polymesh_signatures::{MultiSignature, MultiPublicKey}` |
-| `Polymesh` | `pqc-multisignature-poc` | `develop` @5823de6d | `Signature = polymesh_signatures::MultiSignature` (`primitives/src/lib.rs`); polkadot-sdk back on `polymesh-v8-stable2603-7`; `[patch.crates-io]` for `sp-core`/`sp-io`/`sp-runtime`; `polymesh-signatures` and integration's polymesh-api crates from polymesh-api branch `pqc-multisignature-poc` (**POC only**, revert before merging); DART from `sp-io-dep` with rebuilt v1 worker modules; signature-weighted extrinsic wrapper `pallets/runtime/common/src/extrinsic.rs` (ML-DSA-65 extra weight is a placeholder, not benchmarked); runtime and integration tests |
+| `polymesh-api` | `pqc-multisignature-poc` | `main` | new crate `crates/polymesh-signatures`: `MultiSignature` / `MultiPublicKey` (classical 0-3, `MlDsa65` 200, `MlDsa87` 201, `FnDsa512` 202, each with optional key, and k-of-n `Threshold` 250), modules `ml_dsa65`/`ml_dsa87` (`libcrux-ml-dsa`, differential tests against RustCrypto `ml-dsa`), `fn_dsa512` (`fn-dsa` 0.4) and `threshold`, `PqScheme`, `SchemeId`, `pq_account_id`, `PublicKeyLookup`, byte-level `PqVerifier`; client `KeypairSigner`s for each scheme and `ThresholdPair`; client re-exports it (its own copy removed); codegen maps `polymesh_signatures::{MultiSignature, MultiPublicKey}` |
+| `Polymesh` | `pqc-multisignature-poc` | `develop` @5823de6d | `Signature = polymesh_signatures::MultiSignature` (`primitives/src/lib.rs`); polkadot-sdk back on `polymesh-v8-stable2603-7`; `[patch.crates-io]` for `sp-core`/`sp-io`/`sp-runtime`; `polymesh-signatures` and integration's polymesh-api crates from polymesh-api branch `pqc-multisignature-poc` (**POC only**, revert before merging); DART from `sp-io-dep` with rebuilt v1 worker modules; signature-weighted extrinsic wrapper `pallets/runtime/common/src/extrinsic.rs` (per-scheme verify weights are placeholders); verify benchmarks `pallet_signatures` (develop runtime); `crypto-host/` (`PolymeshCrypto` host functions, registered by the node, not imported) and `worker/protocol/crypto` (skeleton); runtime tests (incl. sr25519 → ML-DSA-65 primary-key rotation, ML-DSA-87, FN-DSA-512, threshold) and integration tests |
 | `polymesh-dart` | `sp-io-dep` | `main` | `sp-io` from crates.io, so the fork can be updated without touching DART |
 | `polkadot-sdk` | `pqc-multisignature-poc` | `polymesh-v8-stable2603-7` @e313b08b556 | **superseded**: the PQ variant in the fork is no longer used |
 
-Not yet done: benchmarking the per-scheme verify weight; the on-chain key registry and the runtime `Verify` newtype that uses it; the worker
-"crypto" protocol and its benchmark; on-chain (non-transaction) signatures (deferred, non-breaking).
+Not yet done: setting the verify weights from benchmarks on reference hardware; the on-chain key
+registry and the runtime `Verify` newtype that uses it; the worker "crypto" protocol's native
+backend, module blobs and runtime verifier, and its benchmark; SLH-DSA; on-chain (non-transaction) signatures (deferred, non-breaking).
 
 Breaking changes (by component):
 - **Polymesh**: none in call encodings or classical signature bytes. The metadata type path of

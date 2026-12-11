@@ -1,23 +1,31 @@
-//! PQC POC: transactions signed with ML-DSA-65 keys.
+//! PQC POC: transactions signed with post-quantum keys (ML-DSA-65, ML-DSA-87, FN-DSA-512) and
+//! k-of-n threshold keys.
 //!
 //! Only transaction signing is covered.  On-chain signatures (off-chain authorizations,
 //! receipts, ...) keep their current types until a later, non-breaking change.
 //!
 //! The runtime's `Signature` is `polymesh_signatures::MultiSignature` (from polymesh-api), which
-//! adds `MlDsa65` at codec index 200.  The public key may be left out of the signature, but
+//! adds `MlDsa65`, `MlDsa87`, `FnDsa512` (codec indices 200-202) and `Threshold` (250).  The public key may be left out of the signature, but
 //! there is no on-chain key registry yet, so such transactions are rejected.
 
 use codec::Encode;
 use frame_support::assert_ok;
 use frame_support::dispatch::GetDispatchInfo;
 use frame_support::traits::Currency;
-use polymesh_runtime_common::extrinsic::ML_DSA_65_EXTRA_VERIFY_WEIGHT;
-use polymesh_signatures::{ml_dsa65, MultiPublicKey};
+use polymesh_runtime_common::extrinsic::{
+    pq_extra_verify_weight, verify_weight, ML_DSA_65_EXTRA_VERIFY_WEIGHT, THRESHOLD_OVERHEAD_WEIGHT,
+};
+use polymesh_signatures::{
+    fn_dsa512, ml_dsa65, ml_dsa87, LeafSignature, LeafSigner, MultiPublicKey, SchemeId,
+    ThresholdPair,
+};
 use sp_core::Pair;
 use sp_keyring::Sr25519Keyring;
 use sp_runtime::generic;
 use sp_runtime::traits::{Checkable, IdentifyAccount};
 use sp_runtime::transaction_validity::{InvalidTransaction, TransactionValidityError};
+use sp_runtime::Weight;
+use std::sync::Arc;
 
 use pallet_identity::KeyRecords;
 use polymesh_primitives::secondary_key::{KeyRecord, Signatory};
@@ -25,8 +33,8 @@ use polymesh_primitives::{AccountId, AuthorizationData, IdentityId, Permissions,
 
 use super::ext_builder::ExtBuilder;
 use super::storage::{
-    make_account_with_balance, signed_extra, Address, Executive, RuntimeCall, TestStorage,
-    UncheckedExtrinsic, User,
+    get_last_auth_id, make_account_with_balance, signed_extra, Address, Executive, RuntimeCall,
+    TestStorage, UncheckedExtrinsic, User,
 };
 
 type Balances = pallet_balances::Pallet<TestStorage>;
@@ -72,6 +80,24 @@ fn pq_signed_xt_with(
     }
     generic::UncheckedExtrinsic {
         preamble: generic::Preamble::Signed(Address::Id(acc), Signature::from(sig), ext),
+        function: call,
+        encoded_call: None,
+    }
+    .into()
+}
+
+/// Sign `call` from `acc` with any signer (`sign` gets the signing payload).
+fn signed_xt_by(
+    acc: AccountId,
+    call: RuntimeCall,
+    sign: impl FnOnce(&[u8]) -> Signature,
+) -> UncheckedExtrinsic {
+    let nonce = frame_system::Account::<TestStorage>::get(&acc).nonce;
+    let ext = signed_extra(nonce);
+    let payload = generic::SignedPayload::new(call.clone(), ext.clone()).expect("implicit");
+    let sig = payload.using_encoded(sign);
+    generic::UncheckedExtrinsic {
+        preamble: generic::Preamble::Signed(Address::Id(acc), sig, ext),
         function: call,
         encoded_call: None,
     }
@@ -329,5 +355,173 @@ fn pq_signature_extra_verify_weight_is_charged() {
             sr_used.ref_time() + ML_DSA_65_EXTRA_VERIFY_WEIGHT.ref_time()
         );
         assert_eq!(pq_used.proof_size(), sr_used.proof_size() + len_diff);
+    });
+}
+
+/// The extra verification weight `xt`'s signature adds (from its dispatch info).
+fn extra_weight(xt: &UncheckedExtrinsic) -> Weight {
+    let ctx = frame_system::ChainContext::<TestStorage>::default();
+    xt.clone()
+        .check(&ctx)
+        .expect("valid signature")
+        .extra_weight
+}
+
+/// ML-DSA-87 and FN-DSA-512 accounts sign transactions like ML-DSA-65 ones, and are charged
+/// their own extra verification weight.
+#[test]
+fn ml_dsa87_and_fn_dsa512_signed_extrinsics_are_applied() {
+    ExtBuilder::default().monied(true).build().execute_with(|| {
+        let md87 = ml_dsa87::Pair::from_seed(&[2; 32]);
+        let fn512 = fn_dsa512::Pair::from_seed(&[3; 32]);
+        for (acc, scheme, sign) in [
+            (
+                md87.account_id(),
+                SchemeId::MlDsa87,
+                Box::new(|b: &[u8]| Signature::from(md87.sign_with_key(b)))
+                    as Box<dyn Fn(&[u8]) -> Signature>,
+            ),
+            (
+                fn512.account_id(),
+                SchemeId::FnDsa512,
+                Box::new(|b: &[u8]| Signature::from(fn512.sign_with_key(b))),
+            ),
+        ] {
+            let (_, did) = make_account_with_balance(acc.clone(), FUNDS).expect("register did");
+            assert_eq!(
+                KeyRecords::<TestStorage>::get(&acc),
+                Some(KeyRecord::PrimaryKey(did))
+            );
+            let xt = signed_xt_by(acc.clone(), remark(), &sign);
+            assert_eq!(extra_weight(&xt), pq_extra_verify_weight(scheme));
+            assert_ok!(Executive::apply_extrinsic(xt).expect("valid transaction"));
+            assert_eq!(System::account_nonce(&acc), 1);
+
+            // A tampered signature is rejected.
+            let tampered = signed_xt_by(acc.clone(), remark(), |b| {
+                let mut msg = b.to_vec();
+                msg[0] ^= 1;
+                sign(&msg)
+            });
+            assert_eq!(
+                Executive::apply_extrinsic(tampered),
+                Err(TransactionValidityError::Invalid(
+                    InvalidTransaction::BadProof
+                ))
+            );
+        }
+    });
+}
+
+fn hybrid_threshold() -> ThresholdPair {
+    ThresholdPair::new(
+        2,
+        vec![
+            Arc::new(Sr25519Keyring::Dave.pair()),
+            Arc::new(fn_dsa512::Pair::from_seed(&[4; 32])),
+        ],
+    )
+    .expect("well-formed key")
+}
+
+/// A 2-of-2 hybrid (sr25519 + FN-DSA-512) threshold account is an identity's primary key and
+/// signs transactions; it is charged both member checks plus the threshold overhead.
+#[test]
+fn threshold_signed_extrinsic_is_applied() {
+    ExtBuilder::default().monied(true).build().execute_with(|| {
+        let pair = hybrid_threshold();
+        let acc = pair.account_id();
+        let (_, did) = make_account_with_balance(acc.clone(), FUNDS).expect("register did");
+        assert_eq!(
+            KeyRecords::<TestStorage>::get(&acc),
+            Some(KeyRecord::PrimaryKey(did))
+        );
+
+        let xt = signed_xt_by(acc.clone(), remark(), |b| pair.sign(b, true).into());
+        assert_eq!(
+            extra_weight(&xt),
+            THRESHOLD_OVERHEAD_WEIGHT + verify_weight(SchemeId::FnDsa512)
+        );
+        assert_ok!(Executive::apply_extrinsic(xt).expect("valid transaction"));
+        assert_eq!(System::account_nonce(&acc), 1);
+    });
+}
+
+/// A threshold signature missing a member signature, or with one member signature replaced
+/// by a valid signature from another key, is rejected.
+#[test]
+fn incomplete_threshold_signature_is_bad_proof() {
+    ExtBuilder::default().monied(true).build().execute_with(|| {
+        let pair = hybrid_threshold();
+        let acc = pair.account_id();
+        make_account_with_balance(acc.clone(), FUNDS).expect("register did");
+
+        let bad_proof = Err(TransactionValidityError::Invalid(
+            InvalidTransaction::BadProof,
+        ));
+        // Only the classical member signed.
+        let xt = signed_xt_by(acc.clone(), remark(), |b| {
+            let mut sig = pair.sign(b, true);
+            sig.signatures = sig.signatures[..1].to_vec().try_into().expect("fits");
+            sig.into()
+        });
+        assert_eq!(Executive::apply_extrinsic(xt), bad_proof);
+
+        // The FN-DSA member's signature comes from another FN-DSA key.
+        let other = fn_dsa512::Pair::from_seed(&[5; 32]);
+        let xt = signed_xt_by(acc.clone(), remark(), |b| {
+            let mut sig = pair.sign(b, true);
+            sig.signatures[1].1 = other.sign_leaf(&pair.key().leaf_message(b));
+            assert!(matches!(sig.signatures[1].1, LeafSignature::FnDsa512(_)));
+            sig.into()
+        });
+        assert_eq!(Executive::apply_extrinsic(xt), bad_proof);
+        assert_eq!(System::account_nonce(&acc), 0);
+    });
+}
+
+/// An identity rotates its primary key from sr25519 to ML-DSA-65 with transaction signing
+/// only: the current (sr25519) primary key authorizes the rotation, and the post-quantum key
+/// accepts it with an ML-DSA-65 signed extrinsic.
+#[test]
+fn rotate_primary_key_from_sr25519_to_ml_dsa65() {
+    ExtBuilder::default().monied(true).build().execute_with(|| {
+        let alice = User::new(Sr25519Keyring::Alice);
+        let pq = pq_pair(7);
+        let pq_acc = pq_account(&pq);
+        Balances::make_free_balance_be(&pq_acc, FUNDS);
+
+        // 1. Alice's sr25519 primary key authorizes the rotation.
+        let target = Signatory::Account(pq_acc.clone());
+        let call = RuntimeCall::Identity(pallet_identity::Call::add_authorization {
+            target: target.clone(),
+            data: AuthorizationData::RotatePrimaryKey,
+            expiry: None,
+        });
+        let xt = sr_signed_xt(Sr25519Keyring::Alice, call);
+        assert_ok!(Executive::apply_extrinsic(xt).expect("valid sr25519 tx"));
+        let rotation_auth_id = get_last_auth_id(&target);
+
+        // 2. The ML-DSA-65 key accepts it.
+        let call =
+            RuntimeCall::Identity(pallet_identity::Call::accept_primary_key { rotation_auth_id });
+        let xt = pq_signed_xt(&pq, call, false);
+        assert_ok!(Executive::apply_extrinsic(xt).expect("valid PQ tx"));
+
+        assert_eq!(
+            KeyRecords::<TestStorage>::get(&pq_acc),
+            Some(KeyRecord::PrimaryKey(alice.did))
+        );
+        assert_eq!(KeyRecords::<TestStorage>::get(&alice.acc()), None);
+        assert_eq!(
+            pallet_identity::DidRecords::<TestStorage>::get(alice.did)
+                .expect("identity")
+                .primary_key,
+            Some(pq_acc.clone())
+        );
+
+        // The new primary key acts for the identity.
+        let xt = pq_signed_xt(&pq, remark(), false);
+        assert_ok!(Executive::apply_extrinsic(xt).expect("valid PQ tx"));
     });
 }

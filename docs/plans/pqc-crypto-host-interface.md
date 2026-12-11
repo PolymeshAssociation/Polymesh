@@ -79,7 +79,8 @@ Rules:
   encoding and mode, forever. A change (e.g. FN-DSA's final FIPS 206 encoding differing from the
   draft) gets a new ID; the old one keeps its meaning.
 - **Signature IDs reuse the `MultiSignature` codec indices / `PqScheme` tags** (0 Ed25519,
-  1 Sr25519, 2 ECDSA secp256k1, 200 ML-DSA-65, 201 FN-DSA-512, 202 SLH-DSA-SHA2-128s, ...), so one
+  1 Sr25519, 2 ECDSA secp256k1, 200 ML-DSA-65, 201 ML-DSA-87, 202 FN-DSA-512, 203 SLH-DSA-SHA2-128s
+  (reserved), ...), so one
   table serves the codec, account IDs and the host. IDs for curves that are not `MultiSignature`
   variants (e.g. ECDSA P-384 as a k-of-n leaf) are taken from the same table.
 - **Op IDs** for `call` live in a separate range (proposed `0x1_0000` and up), each defined by a
@@ -160,9 +161,11 @@ Weight must be the same on every node, so it cannot depend on whether a node has
     `extension_weight` to the actual weight).
   - Encoding, metadata and signed payload are unchanged; classical signatures get zero extra.
   - The extra per scheme comes from benchmarking the verify function alone (per scheme, on this
-    section's fallback path), not a weight function per call. The POC uses a placeholder for
-    ML-DSA-65 (400 µs, RustCrypto `ml-dsa` in WASM minus sr25519's host function, from the
-    research doc's M3 Max figures).
+    section's fallback path), not a weight function per call. The POC's `verify_weight(scheme)`
+    holds placeholders taken from the research doc's M3 Max figures, rounded up (sr25519 35 µs,
+    ML-DSA-65 90, ML-DSA-87 150, FN-DSA-512 25; threshold: 10 µs overhead plus each member).
+    The benchmarks that will replace them are `pallet_signatures` in the develop runtime
+    (`pallets/runtime/common/src/signature_benchmarking.rs`).
 - **On-chain (non-transaction) signatures** (add key with authorization, relayer, settlement and
   STO receipts) are verified during dispatch, so those calls' weight functions must be benchmarked
   per scheme. Today they assume sr25519.
@@ -227,6 +230,18 @@ Fallback order per algorithm:
 Unmeasured: the worker's per-request overhead for a ~100 µs verification, and whether a PolkaVM
 module beats the runtime's own WASM for these algorithms. Both need benchmarking before v8.x
 weights are set.
+
+## 8a. POC status (2026-12-10)
+
+- `crypto-host/` (`polymesh-crypto-host`): algorithm ids, `VerifyStatus`, the shared
+  implementation (`verify`, `verify_batch`, `call`; no `call` ops yet) and the `PolymeshCrypto`
+  runtime interface. The node registers its host functions (`src/service.rs`, `host_workers` and
+  `host_curves` builds); no runtime imports them. Native code is the same pure-Rust crates as the
+  WASM path (`libcrux-ml-dsa` portable, `fn-dsa`); SIMD builds are not enabled yet.
+- `worker/protocol/crypto` (`polymesh-worker-protocol-crypto`, protocol id `0x43`): requests and
+  responses mirroring the interface, executed by the shared implementation. Not yet done: the
+  native backend registration, PolkaVM/WASM module builds (and their committed blobs), and the
+  runtime `PqVerifier` that sends requests to it.
 
 ## 9. Open questions
 

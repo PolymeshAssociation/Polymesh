@@ -1,8 +1,9 @@
-//! PQC POC: transactions signed with post-quantum (ML-DSA-65) keys, against a live node.
+//! PQC POC: transactions signed with post-quantum keys, against a live node.
 //!
-//! Needs a node built from Polymesh branch `pqc-user-keys-poc`, whose runtime `Signature` is
-//! `polymesh_signatures::MultiSignature` (polymesh-api branch `polymesh-signatures`).  Older
-//! nodes reject these transactions: they cannot decode `MultiSignature` variant 200.
+//! Needs a node built from Polymesh branch `pqc-multisignature-poc`, whose runtime `Signature`
+//! is `polymesh_signatures::MultiSignature` (polymesh-api branch `pqc-multisignature-poc`).
+//! Older nodes reject these transactions: they cannot decode the post-quantum
+//! `MultiSignature` variants (codec index 200+).
 #[cfg(feature = "current_release")]
 mod pq_signing_tests {
     use anyhow::Result;
@@ -173,6 +174,78 @@ mod pq_signing_tests {
             .submit_and_watch(&mut bad)
             .await;
         assert!(res.is_err(), "tampered PQ signature must be rejected");
+        users.clear();
+        Ok(())
+    }
+
+    /// An identity rotates its primary key from sr25519 to ML-DSA-65 using only transaction
+    /// signing: the sr25519 primary key adds a `RotatePrimaryKey` authorization for the
+    /// post-quantum account, which accepts it with `accept_primary_key`.
+    #[tokio::test]
+    #[test_log::test]
+    async fn rotate_primary_key_from_sr25519_to_ml_dsa65() -> Result<()> {
+        let mut tester = PolymeshTester::new().await?;
+        let mut users = tester.users(&["PqRotateOwner"]).await?;
+        let owner = &mut users[0];
+        let did = owner.did.expect("did");
+        let old_key = owner.account();
+        let mut pq =
+            AccountSigner::from_string_ml_dsa65(&format!("//{}_PqRotateKey", tester.get_seed()))?;
+
+        // The new key pays for `accept_primary_key`.
+        tester
+            .api
+            .call()
+            .balances()
+            .transfer_with_memo(pq.account().into(), 100 * ONE_POLYX, None)?
+            .submit_and_watch(owner)
+            .await?
+            .ok()
+            .await?;
+
+        // 1. The sr25519 primary key authorizes the rotation.
+        let mut res = tester
+            .api
+            .call()
+            .identity()
+            .add_authorization(
+                Signatory::Account(pq.account()),
+                AuthorizationData::RotatePrimaryKey,
+                None,
+            )?
+            .submit_and_watch(owner)
+            .await?;
+        res.ok().await?;
+        let auth_id = get_auth_id(&mut res)
+            .await?
+            .expect("AuthorizationAdded event");
+
+        // 2. The ML-DSA-65 key accepts it.
+        tester
+            .api
+            .call()
+            .identity()
+            .accept_primary_key(auth_id)?
+            .submit_and_watch(&mut pq)
+            .await?
+            .ok()
+            .await?;
+        assert_eq!(
+            tester.key_records(pq.account()).await?,
+            Some(KeyRecord::PrimaryKey(did))
+        );
+        assert_eq!(tester.key_records(old_key).await?, None);
+
+        // The new primary key acts for the identity.
+        tester
+            .api
+            .call()
+            .balances()
+            .transfer_with_memo(old_key.into(), ONE_POLYX, None)?
+            .submit_and_watch(&mut pq)
+            .await?
+            .ok()
+            .await?;
         users.clear();
         Ok(())
     }

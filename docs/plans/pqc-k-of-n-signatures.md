@@ -36,16 +36,20 @@ Non-goals:
 | sr25519 | EC half of Polkadot's hybrid; existing Polymesh key type | 32 | 64 | 85.7 / 30.5 (runtime uses host fn) | 1 (existing) |
 | ed25519 | Alternative EC half in RFC 165 | 32 | 64 | 83.2 / 26.8 (host fn) | 0 (existing) |
 | ML-DSA-65 | Most-offered PQ set (10 of 21 networks); broad HSM/KMS support | 1,952 | 3,309 | 88.0 / 36.7 (libcrux) | 200 (POC) |
-| FN-DSA-512 | PQ half of Polkadot's hybrid; smallest PQ signature | 897 | 666 | 20.8 / 16.2 | 201 (proposed) |
-| SLH-DSA-SHA2-128s | Hash-only hedge; most-offered SLH-DSA set (8 of 10) | 32 | 7,856 | 722.6 / 68.4 | 202 (proposed) |
+| ML-DSA-87 | NIST category 5 (CNSA 2.0 level) | 2,592 | 4,627 | 144.6 / — (libcrux) | 201 (POC) |
+| FN-DSA-512 | PQ half of Polkadot's hybrid; smallest PQ signature | 897 | 666 | 20.8 / 16.2 | 202 (POC) |
+| SLH-DSA-SHA2-128s | Hash-only hedge; most-offered SLH-DSA set (8 of 10) | 32 | 7,856 | 722.6 / 68.4 | 203 (reserved) |
 
-Further leaves (ML-DSA-87, SLH-DSA-SHA2-192s, ECDSA P-384, ...) are added the same way: a codec
-index in both the top-level and leaf enums.
+**[decision, 2026-12-10]** FN-DSA-512 ships alongside the ML-DSA variants (indices reassigned:
+ML-DSA-87 201, FN-DSA-512 202, SLH-DSA-SHA2-128s 203). SLH-DSA waits for the worker "crypto"
+protocol (§6). Further leaves (SLH-DSA-SHA2-192s, ECDSA P-384, ...) are added the same way: a
+codec index in both the top-level and leaf enums.
 
 **FN-DSA caveat.** FIPS 206 is unpublished and no HSM or KMS supports FN-DSA (research doc §1.2,
 §5.4). Its key and signature encodings could change before FIPS 206 is final, so the `FnDsa512`
-variant is **provisional**: behind a cargo feature and not enabled on mainnet until FIPS 206 is
-published. RFC 165 itself waits on NIST key-format standardization.
+variant is **provisional**: if the final encoding differs, it gets a new codec index and 202 keeps
+its meaning. Whether to enable it on mainnet before FIPS 206 is published is open (§10). The POC
+enables it. RFC 165 itself waits on NIST key-format standardization.
 
 ## 3. Types
 
@@ -59,8 +63,9 @@ pub enum LeafPublicKey {
     #[codec(index = 1)]   Sr25519(sr25519::Public),
     #[codec(index = 2)]   Ecdsa(ecdsa::Public),
     #[codec(index = 200)] MlDsa65(Box<ml_dsa65::Public>),
-    #[codec(index = 201)] FnDsa512(Box<fn_dsa512::Public>),
-    #[codec(index = 202)] SlhDsaSha2_128s(slh_dsa_sha2_128s::Public),
+    #[codec(index = 201)] MlDsa87(Box<ml_dsa87::Public>),
+    #[codec(index = 202)] FnDsa512(Box<fn_dsa512::Public>),
+    // later: #[codec(index = 203)] SlhDsaSha2_128s(slh_dsa_sha2_128s::Public),
 }
 
 /// Leaf signatures carry no key: keys come from the `ThresholdKey`.
@@ -69,8 +74,9 @@ pub enum LeafSignature {
     #[codec(index = 1)]   Sr25519(sr25519::Signature),
     #[codec(index = 2)]   Ecdsa(ecdsa::Signature),
     #[codec(index = 200)] MlDsa65(Box<ml_dsa65::Signature>),
-    #[codec(index = 201)] FnDsa512(Box<fn_dsa512::Signature>),
-    #[codec(index = 202)] SlhDsaSha2_128s(Box<slh_dsa_sha2_128s::Signature>),
+    #[codec(index = 201)] MlDsa87(Box<ml_dsa87::Signature>),
+    #[codec(index = 202)] FnDsa512(Box<fn_dsa512::Signature>),
+    // later: #[codec(index = 203)] SlhDsaSha2_128s(Box<slh_dsa_sha2_128s::Signature>),
 }
 
 pub struct ThresholdKey {
@@ -155,8 +161,8 @@ Notes:
 - **Exactly `threshold` signatures**, in index order, gives one encoding per signer subset. Extra
   signatures would add bytes and weight with no benefit. A different subset still yields a different
   valid extrinsic for the same nonce; only one can be included.
-- **Weight**: `extra_verify_weight` of a threshold signature is the sum of its leaves' verify
-  costs minus sr25519's (which `ExtrinsicBaseWeight` covers). It is added by the runtime's
+- **Weight**: `extra_verify_weight` of a threshold signature is a fixed overhead plus the sum of
+  its leaves' verify costs, minus sr25519's (which `ExtrinsicBaseWeight` covers). It is added by the runtime's
   extrinsic wrapper like the single-scheme variants
   ([pqc-crypto-host-interface.md](pqc-crypto-host-interface.md) §6).
 - **Verifier backends** come through the existing `PqVerifier` trait, extended per scheme:
@@ -210,14 +216,19 @@ for the distributed case.
 ## 10. Open questions
 
 - `MAX_MEMBERS` (proposed 4) and whether k < n ships in the first release or only 2-of-2.
-- Codec indices 201, 202 and 250 are proposals; confirm the reserved ranges.
+- Codec indices 201-203 and 250 are used by the POC; confirm the reserved ranges before release.
 - FN-DSA-512 encoding and crate choice once FIPS 206 is published; whether to ship it disabled.
 - SLH-DSA verifier crate and the worker protocol message format for SLH-DSA (and later P-384).
 - Whether regulators that require hybrids (ANSSI, BSI) accept a threshold account of independent
   signatures as a hybrid. Not established.
 - Weight model per leaf, and how fee estimation in clients sizes threshold signatures.
 
-## 11. Tests to write
+## 11. Tests
+
+Implemented in the POC (polymesh-api `crates/polymesh-signatures/src/threshold.rs`, Polymesh
+`pallets/runtime/tests/src/pq_signing_test.rs`): all items below except the registry case (there
+is no registry yet) and a `leaf_message` vector (the account-id vector is pinned).
+
 
 - 2-of-2 sr25519 + FN-DSA-512 and sr25519 + ML-DSA-65: valid, and with one leaf missing.
 - Duplicate member keys; duplicate or unsorted indices; index out of range; scheme mismatch.

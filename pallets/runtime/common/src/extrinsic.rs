@@ -29,7 +29,7 @@ use frame_support::dispatch::{DispatchInfo, GetDispatchInfo};
 use frame_support::traits::{InherentBuilder, SignedTransactionBuilder};
 use frame_support::weights::constants::WEIGHT_REF_TIME_PER_MICROS;
 use pallet_revive::evm::runtime::{EthExtra, UncheckedExtrinsic as ReviveUncheckedExtrinsic};
-use polymesh_signatures::{MultiSignature, PqScheme};
+use polymesh_signatures::{MultiSignature, SchemeId};
 use scale_info::{StaticTypeInfo, TypeInfo};
 use sp_runtime::generic::{self, CheckedExtrinsic, Preamble};
 use sp_runtime::traits::{
@@ -50,27 +50,53 @@ pub trait SignatureWeight {
     fn extra_verify_weight(&self) -> Weight;
 }
 
-/// Extra verification weight of ML-DSA-65 above sr25519.
+/// Weight to verify one signature of `scheme` in the runtime.
 ///
-/// PLACEHOLDER until benchmarked on reference hardware. Derived from the PQ research benchmarks
-/// (Apple M3 Max): the runtime verifies ML-DSA-65 in WASM with RustCrypto `ml-dsa` (428.4 µs)
-/// while sr25519 uses its host function (30.5 µs). After switching the verifier to
-/// `libcrux-ml-dsa` (88.0 µs in WASM) this drops to about 60 µs.
-pub const ML_DSA_65_EXTRA_VERIFY_WEIGHT: Weight =
-    Weight::from_parts(WEIGHT_REF_TIME_PER_MICROS * 400, 0);
+/// PLACEHOLDERS until benchmarked on reference hardware (`pallet_signature_bench`). Taken from
+/// the PQ research benchmarks (Apple M3 Max), rounded up: the classical schemes use host
+/// functions (sr25519: 30.5 µs native); the post-quantum ones run in WASM: ML-DSA-65 88.0 µs and
+/// ML-DSA-87 144.6 µs (`libcrux-ml-dsa`), FN-DSA-512 20.8 µs (`fn-dsa`).  Ed25519 and ECDSA have
+/// not been measured: they use sr25519's figure.
+pub const fn verify_weight(scheme: SchemeId) -> Weight {
+    let micros = match scheme {
+        SchemeId::Ed25519 | SchemeId::Sr25519 | SchemeId::Ecdsa | SchemeId::Eth => 35,
+        SchemeId::MlDsa65 => 90,
+        SchemeId::MlDsa87 => 150,
+        SchemeId::FnDsa512 => 25,
+    };
+    Weight::from_parts(WEIGHT_REF_TIME_PER_MICROS * micros, 0)
+}
 
-/// Extra verification weight of a post-quantum scheme above sr25519.
-pub const fn pq_extra_verify_weight(scheme: PqScheme) -> Weight {
-    match scheme {
-        PqScheme::MlDsa65 => ML_DSA_65_EXTRA_VERIFY_WEIGHT,
-    }
+/// Weight of a threshold signature beyond its member checks: decoding, checking the key set,
+/// hashing it into the account id and building the leaf message.  PLACEHOLDER.
+pub const THRESHOLD_OVERHEAD_WEIGHT: Weight =
+    Weight::from_parts(WEIGHT_REF_TIME_PER_MICROS * 10, 0);
+
+/// Extra verification weight of ML-DSA-65 above sr25519.
+pub const ML_DSA_65_EXTRA_VERIFY_WEIGHT: Weight = pq_extra_verify_weight(SchemeId::MlDsa65);
+
+/// Extra verification weight of one `scheme` signature above sr25519 (zero for schemes that
+/// cost no more).
+pub const fn pq_extra_verify_weight(scheme: SchemeId) -> Weight {
+    verify_weight(scheme).saturating_sub(verify_weight(SchemeId::Sr25519))
 }
 
 impl SignatureWeight for MultiSignature {
     fn extra_verify_weight(&self) -> Weight {
-        self.pq_scheme()
-            .map(pq_extra_verify_weight)
-            .unwrap_or_default()
+        match self {
+            MultiSignature::Threshold(sig) => sig
+                .signature_schemes()
+                .fold(THRESHOLD_OVERHEAD_WEIGHT, |w, s| {
+                    w.saturating_add(verify_weight(s))
+                })
+                .saturating_sub(verify_weight(SchemeId::Sr25519)),
+            single => single
+                .signature_schemes()
+                .into_iter()
+                .fold(Weight::zero(), |w, s| {
+                    w.saturating_add(pq_extra_verify_weight(s))
+                }),
+        }
     }
 }
 
