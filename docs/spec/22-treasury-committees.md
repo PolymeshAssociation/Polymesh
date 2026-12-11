@@ -16,8 +16,9 @@ paired with a `pallet_group` instance holding its membership.
 - Members are **IdentityIds** (`Members` storage :183, mirrored from the group pallet via
   `MembershipChanged`). Proposals are runtime calls stored by hash (`ProposalOf` :167, `Voting`
   :173, `PolymeshVotes { index, ayes, nays, expiry }` :142-151).
-- Threshold: `VoteThreshold` (n, d) — pass when `votes × d ≥ n × seats` (:509-512); GC default
-  is 2/3 (chain spec). Both approval and rejection use the same threshold with a
+- Threshold: `VoteThreshold` (n, d) — pass when `votes × d ≥ n × seats`, computed in `u64`
+  (:507-509); GC default is 2/3 (chain spec). `set_vote_threshold` only accepts `0 < n ≤ d`
+  (`InvalidProportion`). Both approval and rejection use the same threshold with a
   plurality requirement (`main ≥ other`, :541-548) and need at least one vote, so a motion left
   with no votes stays open, even with no seats, until it expires or a later member votes on it.
 - `ReleaseCoordinator` (:191): a member with PIP-rescheduling power (doc 19 §3).
@@ -49,8 +50,8 @@ retracted by the group hooks (`remove_vote_from` :519-534).
 Instances: `Instance1` GC membership, `Instance2` **DidRegistrars** (formerly CDD providers),
 `Instance3`/`Instance4` technical/upgrade membership.
 
-- Storage: `ActiveMembers` (sorted Vec, :178), `InactiveMembers` (with optional expiry — a
-  disabled member's past actions stay valid until `expiry`, :185), `ActiveMembersLimit` (:192,
+- Storage: `ActiveMembers` (sorted Vec, :178), `InactiveMembers` (sorted by id, with optional
+  expiry — a disabled member's past actions stay valid until `expiry`, :185), `ActiveMembersLimit` (:192,
   ≤ `COMMITTEE_MEMBERS_MAX`).
 - Extrinsics (:235-405): `set_active_members_limit(0)` [`LimitOrigin`],
   `disable_member(1)`/`remove_member(3)` [`RemoveOrigin`] — disable keeps prior claims valid,
