@@ -451,14 +451,15 @@ impl<T: Config<I>, I: 'static> Pallet<T, I> {
     /// # Errors
     /// * `NoSuchMember` if `who` is not part of *inactive members*.
     fn base_remove_inactive_member(who: IdentityId) -> DispatchResult {
-        let inactive_who = InactiveMember::<T::Moment>::from(who);
         let mut members = InactiveMembers::<T, I>::get();
+
         let position = members
-            .binary_search(&inactive_who)
-            .ok()
+            .iter()
+            .position(|m| m.id == who)
             .ok_or(Error::<T, I>::NoSuchMember)?;
 
-        members.swap_remove(position);
+        // keeps the list sorted.
+        members.remove(position);
 
         InactiveMembers::<T, I>::put(&members);
         let current_did = GC_DID;
@@ -541,13 +542,14 @@ impl<T: Config<I>, I: 'static> GroupTrait<T::Moment> for Pallet<T, I> {
                 }
             });
 
-            // Update inactive member
-            if let Ok(idx) = members.binary_search(&inactive_member) {
-                members[idx] = inactive_member;
+            // Update inactive member. Linear search so an unsorted list (left by earlier versions
+            // of this pallet) can't cause a duplicate entry; sorting afterwards restores the order.
+            if let Some(existing) = members.iter_mut().find(|m| m.id == who) {
+                *existing = inactive_member;
             } else {
                 members.push(inactive_member);
-                members.sort();
             }
+            members.sort();
         });
 
         Self::deposit_event(Event::MemberRevoked(current_did, who));
