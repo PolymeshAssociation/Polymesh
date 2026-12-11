@@ -17,12 +17,13 @@ use crate::{
     types, AccountKeyRefCount, Config, CurrentAuthId, DidKeys, DidRecords, Error, Event,
     IsDidFrozen, KeyAssetPermissions, KeyExtrinsicPermissions, KeyPortfolioPermissions, KeyRecords,
     MultiPurposeNonce, OffChainAuthorizationNonce, OutdatedAuthorizations, Pallet,
-    PermissionedCallOriginData, RpcDidRecords,
+    PermissionedCallOriginData, RpcDidRecords, WeightInfo as _,
 };
 use codec::Encode as _;
 use frame_support::dispatch::DispatchResult;
 use frame_support::ensure;
 use frame_support::traits::{Currency as _, Get as _, Randomness as _};
+use frame_support::weights::Weight;
 use frame_system::ensure_signed;
 use pallet_base::{ensure_custom_length_ok, ensure_custom_string_limited};
 use pallet_permissions::{AccountCallPermissionsData, CheckAccountCallPermissions};
@@ -363,21 +364,26 @@ impl<T: Config> Pallet<T> {
     /// Differs from accept_primary_key_rotation in that it will leave the old primary key as a
     /// secondary key with the permissions specified in the corresponding RotatePrimaryKeyToSecondary authorization
     /// instead of unlinking the primary key.
+    ///
+    /// Returns the complexity cost of the permissions stored in the authorization.
     pub(crate) fn base_rotate_primary_key_to_secondary(
         origin: T::RuntimeOrigin,
         rotation_auth_id: u64,
-    ) -> DispatchResult {
+    ) -> Result<Weight, DispatchError> {
         let new_primary_key = ensure_signed(origin)?;
         let new_primary_key_signer = Signatory::Account(new_primary_key.clone());
+        let mut perms_cost = Weight::zero();
         Self::accept_auth_with(
             &new_primary_key_signer,
             rotation_auth_id,
             |data, target_did| {
                 let perms = extract_auth!(data, RotatePrimaryKeyToSecondary(p));
+                perms_cost = <T as Config>::WeightInfo::permissions_cost_capped(&perms);
 
                 Self::common_rotate_primary_key(target_did, new_primary_key, Some(perms))
             },
-        )
+        )?;
+        Ok(perms_cost)
     }
 
     /// Set permissions for the specific `key`.
@@ -513,10 +519,22 @@ impl<T: Config> Pallet<T> {
 
     /// Accepts an auth to join an identity as a signer
     pub fn join_identity(origin: T::RuntimeOrigin, auth_id: u64) -> DispatchResult {
+        Self::base_join_identity(origin, auth_id).map(|_| ())
+    }
+
+    /// Accepts an auth to join an identity as a signer.
+    ///
+    /// Returns the complexity cost of the permissions stored in the authorization.
+    pub(crate) fn base_join_identity(
+        origin: T::RuntimeOrigin,
+        auth_id: u64,
+    ) -> Result<Weight, DispatchError> {
         let key = ensure_signed(origin)?;
         let signer = Signatory::Account(key.clone());
+        let mut perms_cost = Weight::zero();
         Self::accept_auth_with(&signer, auth_id, |data, target_did| {
             let permissions = extract_auth!(data, JoinIdentity(p));
+            perms_cost = <T as Config>::WeightInfo::permissions_cost_capped(&permissions);
             // Not really needed unless we allow identities to be deleted.
             Self::ensure_id_record_exists(target_did)?;
 
@@ -533,7 +551,8 @@ impl<T: Config> Pallet<T> {
 
             Self::unsafe_join_identity(target_did, permissions, key);
             Ok(())
-        })
+        })?;
+        Ok(perms_cost)
     }
 
     /// Joins a DID as an account based secondary key.

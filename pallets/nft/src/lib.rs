@@ -374,6 +374,8 @@ pub mod pallet {
         /// ## Errors
         /// - `CollectionNotFound` - if the collection associated to the given asset_id has not been created.
         /// - `NFTNotFound` - if the given NFT does not exist in the portfolio.
+        /// - `NFTIsLocked` / `NFTIsFrozen` - if the NFT is locked or frozen for the holder.
+        /// - `InvalidTransferSenderIsFrozen` - if the holder is frozen for `asset_id`.
         ///
         /// # Permissions
         /// * Asset
@@ -831,6 +833,7 @@ impl<T: Config> Pallet<T> {
             !Self::is_nft_frozen(&asset_id, &nft_id, &caller_holding),
             Error::<T>::NFTIsFrozen
         );
+        pallet_asset::Pallet::<T>::ensure_holder_is_not_frozen(&caller_holding, &asset_id)?;
 
         // Burns the NFT
         let new_supply = NFTsInCollection::<T>::get(&asset_id)
@@ -1404,8 +1407,11 @@ impl<T: Config> Pallet<T> {
 
     /// Returns `Ok` if `sender` can move `nfts` to another holder of its own identity.
     ///
-    /// The NFTs stay with the same identity, so compliance rules don't apply.
+    /// The NFTs stay with the same identity, so compliance rules don't apply. The count limit
+    /// and duplicate check still do, as on every other NFT transfer path.
     pub fn ensure_same_identity_nft_transfer(sender: &AssetHolder, nfts: &NFTs) -> DispatchResult {
+        Self::ensure_within_nfts_transfer_limits(nfts)?;
+        Self::ensure_no_duplicate_nfts(nfts)?;
         pallet_asset::Pallet::<T>::ensure_holder_is_not_frozen(sender, nfts.asset_id())?;
         pallet_asset::Pallet::<T>::ensure_asset_is_not_frozen(nfts.asset_id())?;
         Self::ensure_nft_ownership(sender, nfts)

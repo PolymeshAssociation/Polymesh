@@ -2894,6 +2894,11 @@ impl<T: Config> Pallet<T> {
         Ok(())
     }
 
+    /// Returns `true` if venue filtering is enabled for `asset_id`.
+    pub fn venue_filtering_enabled(asset_id: &AssetId) -> bool {
+        VenueFiltering::<T>::get(asset_id)
+    }
+
     /// If `tickers` doesn't contain the given `asset_id` and venue_filtering is enabled, ensures that venue_id is in the allowed list
     fn ensure_venue_filtering(
         tickers: &mut BTreeSet<AssetId>,

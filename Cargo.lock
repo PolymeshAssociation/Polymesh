@@ -8836,6 +8836,7 @@ dependencies = [
  "pallet-external-agents",
  "pallet-identity",
  "pallet-portfolio",
+ "pallet-settlement",
  "pallet-timestamp",
  "parity-scale-codec",
  "polymesh-primitives",

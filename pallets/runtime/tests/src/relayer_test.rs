@@ -423,6 +423,74 @@ fn do_user_remove_subsidy_transaction_fee_test() {
 }
 
 #[test]
+fn eth_wrapped_user_remove_subsidy_test() {
+    ExtBuilder::default()
+        .monied(true)
+        .transaction_fees(5, 1, 1)
+        .build()
+        .execute_with(&do_eth_wrapped_user_remove_subsidy_test);
+}
+fn do_eth_wrapped_user_remove_subsidy_test() {
+    let bob = User::new(Sr25519Keyring::Bob);
+    let alice = User::new(Sr25519Keyring::Alice);
+
+    setup_subsidy(bob, alice, 100 * POLY);
+
+    let prev_alice_balance = Balances::free_balance(&alice.acc());
+    let prev_bob_balance = Balances::free_balance(&bob.acc());
+
+    // An Ethereum-key account submits substrate calls through `Revive::eth_substrate_call`.
+    let call = RuntimeCall::Revive(pallet_revive::Call::eth_substrate_call {
+        call: Box::new(call_relayer_remove_subsidy(bob.acc(), alice.acc())),
+        transaction_encoded: vec![],
+    });
+    let call_info = info_from_weight(5);
+    let len = 10;
+    let transaction_fee = TransactionPayment::compute_fee(len as u32, &call_info, 0);
+
+    // The wrapped `remove_subsidy` is valid, and is paid by the user key.
+    let val = ChargeTransactionPayment::from(0)
+        .validate(
+            RuntimeOrigin::signed(bob.acc()),
+            &call,
+            &call_info,
+            len,
+            Default::default(),
+            &TxBaseImplication(()),
+            TransactionSource::InBlock,
+        )
+        .unwrap();
+    let pre = ChargeTransactionPayment::from(0)
+        .prepare(
+            val.1,
+            &RuntimeOrigin::signed(bob.acc()),
+            &call,
+            &call_info,
+            len,
+        )
+        .unwrap();
+
+    let eth_origin: RuntimeOrigin =
+        pallet_revive::Origin::<TestStorage>::EthTransaction(bob.acc()).into();
+    assert_ok!(call.dispatch(eth_origin));
+    assert!(ChargeTransactionPayment::post_dispatch(
+        pre,
+        &call_info,
+        &mut post_info_from_weight(5),
+        len,
+        &Ok(())
+    )
+    .is_ok());
+
+    assert_subsidy(bob, None);
+    assert_eq!(Balances::free_balance(&alice.acc()), prev_alice_balance);
+    assert_eq!(
+        prev_bob_balance - Balances::free_balance(&bob.acc()),
+        transaction_fee
+    );
+}
+
+#[test]
 fn user_remove_subsidy_with_exhausted_allowance_test() {
     ExtBuilder::default()
         .monied(true)

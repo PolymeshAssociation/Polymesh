@@ -59,6 +59,9 @@ type PError = pallet_portfolio::Error<TestStorage>;
 type CPError = pallet_asset::checkpoint::Error<TestStorage>;
 type EAError = pallet_external_agents::Error<TestStorage>;
 type Custodian = pallet_portfolio::PortfolioCustodian<TestStorage>;
+type PortfolioAssetBalances = pallet_portfolio::PortfolioAssetBalances<TestStorage>;
+type PortfolioLockedAssets = pallet_portfolio::PortfolioLockedAssets<TestStorage>;
+type Settlement = pallet_settlement::Pallet<TestStorage>;
 
 type Details = pallet_corporate_actions::Details<TestStorage>;
 type CAIdSequence = pallet_corporate_actions::CAIdSequence<TestStorage>;
@@ -2178,6 +2181,85 @@ fn dist_claim_works() {
     });
 }
 
+/// Restrictions on `currency` enforced only by settlement must not be bypassable via distributions.
+fn dist_currency_restricted_test(
+    restrict: impl Fn(AssetId, User),
+    unrestrict: impl Fn(AssetId, User),
+) {
+    currency_test(|asset_id, currency, [owner, foo, _]| {
+        transfer(&asset_id, owner, foo);
+
+        // Cannot create a distribution in a restricted currency.
+        restrict(currency, owner);
+        let id = dist_ca(owner, asset_id, Some(1)).unwrap();
+        let distribute = || Dist::distribute(owner.origin(), id, None, currency, 1, 1_000, 5, None);
+        assert_noop!(distribute(), DistError::CurrencyHasTransferRestrictions);
+
+        // Restricting the currency after creation blocks claims and pushes.
+        unrestrict(currency, owner);
+        assert_ok!(distribute());
+        restrict(currency, owner);
+        set_timestamp(5);
+        assert_noop!(
+            Dist::claim(foo.origin(), id),
+            DistError::CurrencyHasTransferRestrictions
+        );
+        assert_noop!(
+            Dist::push_benefit(owner.origin(), id, foo.did),
+            DistError::CurrencyHasTransferRestrictions
+        );
+
+        // Lifting the restriction allows payout again.
+        unrestrict(currency, owner);
+        assert_ok!(Dist::claim(foo.origin(), id));
+    });
+}
+
+#[test]
+fn dist_currency_mandatory_mediators() {
+    let mediator = || IdentityId::from(42u128);
+    dist_currency_restricted_test(
+        |currency, owner| {
+            assert_ok!(Asset::add_mandatory_mediators(
+                owner.origin(),
+                currency,
+                std::collections::BTreeSet::from([mediator()])
+                    .try_into()
+                    .unwrap()
+            ));
+        },
+        |currency, owner| {
+            assert_ok!(Asset::remove_mandatory_mediators(
+                owner.origin(),
+                currency,
+                std::collections::BTreeSet::from([mediator()])
+                    .try_into()
+                    .unwrap()
+            ));
+        },
+    );
+}
+
+#[test]
+fn dist_currency_venue_filtering() {
+    dist_currency_restricted_test(
+        |currency, owner| {
+            assert_ok!(Settlement::set_venue_filtering(
+                owner.origin(),
+                currency,
+                true
+            ));
+        },
+        |currency, owner| {
+            assert_ok!(Settlement::set_venue_filtering(
+                owner.origin(),
+                currency,
+                false
+            ));
+        },
+    );
+}
+
 #[test]
 fn dist_claim_rounding_indivisible() {
     currency_test(|asset_id, currency, [owner, foo, bar]| {
@@ -2280,6 +2362,65 @@ fn dist_claim_no_remaining() {
             Dist::push_benefit(owner.origin(), id, bar.did),
             DistError::InsufficientRemainingAmount
         );
+    });
+}
+
+#[test]
+fn dist_distributor_benefit_unlocked() {
+    currency_test(|asset_id, currency, [owner, foo, _]| {
+        // `owner` is both distributor and holder of `asset_id`.
+        transfer(&asset_id, owner, foo);
+        let owner_shares = Asset::total_supply(&asset_id) - AMOUNT;
+        // Two dists are funded from the same currency supply.
+        let dist_amount = Asset::total_supply(&currency) / 2;
+
+        let mk_dist = || {
+            let id = dist_ca(owner, asset_id, Some(1)).unwrap();
+            assert_ok!(Dist::distribute(
+                owner.origin(),
+                id,
+                None,
+                currency,
+                PER_SHARE_PRECISION / 1_000,
+                dist_amount,
+                5,
+                None,
+            ));
+            id
+        };
+        let id_claim = mk_dist();
+        let id_push = mk_dist();
+        set_timestamp(5);
+
+        let pid = PortfolioId::default_portfolio(owner.did);
+        let free = || {
+            let total = PortfolioAssetBalances::get(&pid, &currency);
+            total - PortfolioLockedAssets::get(&pid, &currency)
+        };
+        let free_before = free();
+        let owner_benefit = owner_shares / 1_000;
+
+        // Distributor claims its own benefit: unlocked in place.
+        assert_ok!(Dist::claim(owner.origin(), id_claim));
+        assert_noop!(
+            Dist::claim(owner.origin(), id_claim),
+            DistError::HolderAlreadyPaid
+        );
+        assert_eq!(free(), free_before + owner_benefit);
+        assert_eq!(
+            Distributions::<TestStorage>::get(id_claim)
+                .unwrap()
+                .remaining,
+            dist_amount - owner_benefit
+        );
+
+        // Same through `push_benefit`.
+        assert_ok!(Dist::push_benefit(owner.origin(), id_push, owner.did));
+        assert_noop!(
+            Dist::push_benefit(owner.origin(), id_push, owner.did),
+            DistError::HolderAlreadyPaid
+        );
+        assert_eq!(free(), free_before + 2 * owner_benefit);
     });
 }
 

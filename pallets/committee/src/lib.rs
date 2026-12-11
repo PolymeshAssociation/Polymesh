@@ -315,7 +315,7 @@ pub mod pallet {
         DuplicateProposal,
         /// Mismatched voting index.
         MismatchedVotingIndex,
-        /// Proportion must be a rational number.
+        /// Proportion must be a rational number in `(0, 1]`.
         InvalidProportion,
         /// First vote on a proposal creates it, so it must be an approval.
         /// All proposals are motions to execute something as "GC majority".
@@ -337,8 +337,8 @@ pub mod pallet {
         #[pallet::call_index(0)]
         pub fn set_vote_threshold(origin: OriginFor<T>, n: u32, d: u32) -> DispatchResult {
             T::VoteThresholdOrigin::ensure_origin(origin)?;
-            // Proportion must be a rational number
-            ensure!(d > 0 && n <= d, Error::<T, I>::InvalidProportion);
+            // Proportion must be a rational number in `(0, 1]`.
+            ensure!(n > 0 && d > 0 && n <= d, Error::<T, I>::InvalidProportion);
             <VoteThreshold<T, I>>::put((n, d));
             Self::deposit_event(Event::VoteThresholdUpdated(GC_DID, n, d));
             Ok(())
@@ -505,7 +505,7 @@ pub mod pallet {
         /// Given `votes` number of votes out of `total` votes, this function compares`votes`/`total`
         /// in relation to the threshold proporion `n`/`d`.
         fn is_threshold_satisfied(votes: u32, total: u32, (n, d): (u32, u32)) -> bool {
-            votes * d >= n * total
+            (votes as u64) * (d as u64) >= (n as u64) * (total as u64)
         }
 
         /// Removes the `id`'s vote from `proposal` if it exists.

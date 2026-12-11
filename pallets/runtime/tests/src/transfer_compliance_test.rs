@@ -1131,3 +1131,76 @@ fn ensure_invalid_transfer_conditions_ext() {
         Error::TransferConditionLimitReached
     );
 }
+
+#[test]
+fn set_active_stats_charges_removed_stats() {
+    ExtBuilder::default()
+        .did_registrars(vec![DID_REGISTRAR.to_account_id()])
+        .build()
+        .execute_with(set_active_stats_charges_removed_stats_ext);
+}
+fn set_active_stats_charges_removed_stats_ext() {
+    use pallet_statistics::WeightInfo as _;
+
+    let tracker = AssetTracker::new();
+    let stat_type = StatType {
+        operation_type: StatOpType::Count,
+        claim_issuer: Some((ClaimType::Jurisdiction, IdentityId::from(1u128))),
+    };
+    let key1 = Stat1stKey {
+        asset_id: tracker.asset_id,
+        stat_type,
+    };
+    let db_weight = <TestStorage as frame_system::Config>::DbWeight::get();
+    let base_weight =
+        <TestStorage as pallet_statistics::Config>::WeightInfo::set_active_asset_stats(0);
+
+    // Enable a Jurisdiction stat and fill it with a few entries.
+    assert_ok!(Statistics::set_active_asset_stats(
+        tracker.owner_origin(),
+        tracker.asset_id,
+        [stat_type].into_iter().collect(),
+    ));
+    let updates: std::collections::BTreeSet<_> =
+        [CountryCode::US, CountryCode::CA, CountryCode::BR]
+            .into_iter()
+            .map(|cc| StatUpdate {
+                key2: Stat2ndKey::Claim(StatClaim::Jurisdiction(Some(cc))),
+                value: Some(10),
+            })
+            .collect();
+    assert_ok!(Statistics::batch_update_asset_stats(
+        tracker.owner_origin(),
+        tracker.asset_id,
+        stat_type,
+        updates,
+    ));
+    assert_eq!(AssetStats::<TestStorage>::iter_prefix(&key1).count(), 3);
+
+    // The declared weight must cover removing every entry of the maximum number of stat types.
+    let declared = pallet_statistics::Call::<TestStorage>::set_active_asset_stats {
+        asset_id: tracker.asset_id,
+        stat_types: Default::default(),
+    };
+    let declared_weight =
+        frame_support::dispatch::GetDispatchInfo::get_dispatch_info(&declared).call_weight;
+    let max_entries = <TestStorage as pallet_statistics::Config>::MaxStatsPerAsset::get()
+        * (polymesh_primitives::jurisdiction::COUNTRY_CODES.len() as u32 + 1);
+    assert_eq!(
+        declared_weight,
+        base_weight.saturating_add(db_weight.reads_writes(max_entries.into(), max_entries.into()))
+    );
+
+    // Removing the stat type charges one read and one write per removed entry.
+    let post_info = Statistics::set_active_asset_stats(
+        tracker.owner_origin(),
+        tracker.asset_id,
+        Default::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        post_info.actual_weight,
+        Some(base_weight.saturating_add(db_weight.reads_writes(3, 3)))
+    );
+    assert_eq!(AssetStats::<TestStorage>::iter_prefix(&key1).count(), 0);
+}

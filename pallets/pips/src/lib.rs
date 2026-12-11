@@ -123,7 +123,7 @@ pub trait WeightInfo {
     fn set_pending_pip_expiry() -> Weight;
     fn set_max_pip_skip_count() -> Weight;
     fn set_active_pip_limit() -> Weight;
-    fn propose_from_community() -> Weight;
+    fn propose_from_community(b: u32) -> Weight;
     fn vote() -> Weight;
     fn approve_committee_proposal() -> Weight;
     fn reject_proposal() -> Weight;
@@ -731,7 +731,7 @@ pub mod pallet {
         /// * `IncorrectDeposit` - If the deposit amount is less than the required minimum.
         /// * `TooManyActivePips` - If the number of active PIPs exceeds the maximum.
         #[pallet::call_index(6)]
-        #[pallet::weight(<T as Config>::WeightInfo::propose_from_community())]
+        #[pallet::weight(<T as Config>::WeightInfo::propose_from_community(proposal.encoded_size() as u32))]
         pub fn propose(
             origin: OriginFor<T>,
             proposal: Box<T::Proposal>,
