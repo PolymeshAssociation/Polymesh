@@ -222,6 +222,22 @@ impl StaticModules {
         );
     }
 
+    /// The worker "crypto" protocol v1.0.0 (signature verification; there is no `testing` build).
+    fn add_crypto_v1(&mut self) {
+        let protocol = Protocol {
+            id: polymesh_worker_common::PROTOCOL_CRYPTO,
+            version: ProtocolVersion::new(1, 0, 0),
+        };
+        self.protocols.insert(
+            protocol,
+            StaticProtocol::new(
+                protocol,
+                include_bytes!("../modules/crypto/v1/polymesh-worker-protocol-crypto.polkavm.zst"),
+                include_bytes!("../modules/crypto/v1/polymesh-worker-protocol-crypto.wasm.zst"),
+            ),
+        );
+    }
+
     fn initialize(&mut self) {
         if self.initialized {
             return;
@@ -229,6 +245,8 @@ impl StaticModules {
         // Add P-DART protocol static modules.
         self.add_dart_v0();
         self.add_dart_v1();
+        // Add the crypto protocol static modules.
+        self.add_crypto_v1();
 
         // Add Testing protocol static modules if the testing feature is enabled.
         #[cfg(feature = "testing")]
@@ -331,5 +349,136 @@ mod tests {
             version: ProtocolVersion::new(9, 0, 0),
         };
         assert!(modules.get_protocol_module_config_hash(unknown).is_none());
+    }
+}
+
+/// The embedded crypto protocol modules verify real signatures on every VM backend.
+#[cfg(test)]
+mod crypto_module_tests {
+    use super::*;
+    use crate::backend::Backends;
+    use codec::Encode;
+    use polymesh_signatures::{fn_dsa512, ml_dsa65, ml_dsa87};
+    use polymesh_worker_protocol_crypto::{
+        CryptoWorkRequest, CryptoWorkResponse, PROTOCOL, SchemeId, VerifyStatus,
+    };
+    use sp_core::Pair as _;
+
+    fn cases() -> Vec<(SchemeId, Vec<u8>, Vec<u8>)> {
+        let msg = b"polymesh crypto module";
+        let a = ml_dsa65::Pair::from_seed(&[1; 32]);
+        let b = ml_dsa87::Pair::from_seed(&[2; 32]);
+        let c = fn_dsa512::Pair::from_seed(&[3; 32]);
+        vec![
+            (
+                SchemeId::MlDsa65,
+                a.public().0.to_vec(),
+                a.sign_raw(msg).0.to_vec(),
+            ),
+            (
+                SchemeId::MlDsa87,
+                b.public().0.to_vec(),
+                b.sign_raw(msg).0.to_vec(),
+            ),
+            (
+                SchemeId::FnDsa512,
+                c.public().0.to_vec(),
+                c.sign_raw(msg).0.to_vec(),
+            ),
+        ]
+    }
+
+    fn run(
+        instance: &mut Box<dyn backend::BackendModuleInstance>,
+        req: CryptoWorkRequest,
+    ) -> CryptoWorkResponse {
+        instance
+            .execute(&WorkRequest::new(&req))
+            .expect("no worker error")
+            .expect("no protocol error")
+            .decode()
+            .expect("decodes")
+    }
+
+    #[test]
+    fn crypto_modules_verify_on_vm_backends() {
+        let msg = b"polymesh crypto module".to_vec();
+        let kinds = [
+            #[cfg(all(feature = "polkavm", target_arch = "x86_64"))]
+            BackendKind::PolkaVM,
+            #[cfg(feature = "wasmer")]
+            BackendKind::Wasmer,
+            #[cfg(feature = "wasmtime")]
+            BackendKind::Wasmtime,
+        ];
+        for kind in kinds {
+            let backends = Backends::with_backends(&[kind], None);
+            let module = backends
+                .load_module(PROTOCOL, &mut StaticModules::new())
+                .unwrap_or_else(|| panic!("{kind:?}: module loads"));
+            let mut instance = module.instantiate().expect("instantiates");
+            instance.initialize(None).expect("initializes");
+
+            for (scheme, public, signature) in cases() {
+                let alg = scheme.id() as u32;
+                let verify = |message: &[u8], signature: &[u8]| CryptoWorkRequest::Verify {
+                    alg,
+                    public: public.clone(),
+                    message: message.to_vec(),
+                    signature: signature.to_vec(),
+                };
+                let mut bad = signature.clone();
+                bad[10] ^= 1;
+                assert_eq!(
+                    run(&mut instance, verify(&msg, &signature)),
+                    CryptoWorkResponse::Verify(VerifyStatus::Valid as u32),
+                    "{kind:?} {scheme:?} valid"
+                );
+                assert_eq!(
+                    run(&mut instance, verify(b"other", &signature)),
+                    CryptoWorkResponse::Verify(VerifyStatus::Invalid as u32),
+                    "{kind:?} {scheme:?} wrong message"
+                );
+                assert_eq!(
+                    run(&mut instance, verify(&msg, &bad)),
+                    CryptoWorkResponse::Verify(VerifyStatus::Invalid as u32),
+                    "{kind:?} {scheme:?} tampered"
+                );
+
+                // A batch of [valid, tampered, valid]: bits 0 and 2.
+                let item = |signature: &[u8]| polymesh_crypto_host::BatchItem {
+                    public: public.clone(),
+                    message: msg.clone(),
+                    signature: signature.to_vec(),
+                };
+                let items = vec![item(&signature), item(&bad), item(&signature)];
+                assert_eq!(
+                    run(
+                        &mut instance,
+                        CryptoWorkRequest::VerifyBatch {
+                            alg,
+                            items: items.encode(),
+                        }
+                    ),
+                    CryptoWorkResponse::VerifyBatch(Some(vec![0b101])),
+                    "{kind:?} {scheme:?} batch"
+                );
+            }
+
+            // Classical algorithms are left to the runtime.
+            assert_eq!(
+                run(
+                    &mut instance,
+                    CryptoWorkRequest::Verify {
+                        alg: SchemeId::Sr25519.id() as u32,
+                        public: vec![0; 32],
+                        message: msg.clone(),
+                        signature: vec![0; 64],
+                    }
+                ),
+                CryptoWorkResponse::Verify(VerifyStatus::Unsupported as u32),
+                "{kind:?} sr25519"
+            );
+        }
     }
 }

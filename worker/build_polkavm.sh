@@ -13,10 +13,22 @@ fi
 TARGET_JSON_PATH="$(polkatool get-target-json-path --bitness 64)"
 #echo "$TARGET_JSON_PATH"
 
-crate="polymesh-worker-protocol-dart-$VERSION"
-lib_name="polymesh_worker_protocol_dart_$VERSION"
+# `crypto` is the worker "crypto" protocol (v1); `v0`/`v1` are the DART protocol versions.
+# The crypto protocol uses `sp-runtime` (via `polymesh-signatures`), whose `sp-io` needs the
+# runtime cfg to drop its native-only dependencies (e.g. `secp256k1-sys`).
+EXTRA_RUSTFLAGS=""
+if [ "$VERSION" = "crypto" ]; then
+    crate="polymesh-worker-protocol-crypto"
+    module_dir="./modules/crypto/v1"
+    EXTRA_RUSTFLAGS="--cfg substrate_runtime "
+else
+    crate="polymesh-worker-protocol-dart-$VERSION"
+    module_dir="./modules/dart/$VERSION"
+fi
+lib_name="${crate//-/_}"
 elf_path="../target/riscv64emac-unknown-none-polkavm/release/$lib_name.elf"
-output_path="./modules/dart/$VERSION/$crate$NAME_TAG.polkavm"
+output_path="$module_dir/$crate$NAME_TAG.polkavm"
+mkdir -p "$module_dir"
 rm -f "$output_path" "$elf_path"
 
 worker_tools() {
@@ -37,7 +49,7 @@ else
     CARGO_JSON_TARGET_ARGS=(-Zjson-target-spec)
 fi
 
-RUSTFLAGS="--remap-path-prefix=$(pwd)= --remap-path-prefix=$HOME=~ -C codegen-units=1" \
+RUSTFLAGS="$EXTRA_RUSTFLAGS--remap-path-prefix=$(pwd)= --remap-path-prefix=$HOME=~ -C codegen-units=1" \
 cargo rustc --locked --crate-type cdylib \
     -Z build-std=core,alloc \
     "${CARGO_JSON_TARGET_ARGS[@]}" \

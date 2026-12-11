@@ -16,6 +16,13 @@ polymesh-worker-extension = { workspace = true, default-features = false, option
 polymesh-crypto-host = { workspace = true, default-features = false }
 
 # Substrate
+# Only to turn off `sp-io`'s runtime allocator and panic handler in the PolkaVM/WASM modules
+# (built with `--cfg substrate_runtime`, see `worker/build_*.sh`); the module has its own.
+sp-io = { workspace = true, default-features = false, optional = true, features = [
+  "disable_allocator",
+  "disable_oom",
+  "disable_panic_handler",
+] }
 scale-info = { workspace = true, default-features = false, features = [
   "derive",
 ] }
@@ -39,12 +46,14 @@ default = ["std"]
 impl_protocol = []
 
 polkavm = [
+  "dep:sp-io",
   "polymesh-worker-common/host_logger",
   "polymesh-worker-common/polkavm",
   "impl_protocol",
 ]
 
 wasm = [
+  "dep:sp-io",
   "polymesh-worker-common/host_logger",
   "impl_protocol",
 ]

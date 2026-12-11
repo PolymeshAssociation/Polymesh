@@ -156,6 +156,9 @@ pub fn call(op: u32, _input: &[u8]) -> Option<Vec<u8>> {
 ///
 /// Every function only calls the implementation above; under `std` (the node) a panic is
 /// turned into "unsupported" (the runtime then verifies itself), never a trap.
+///
+/// Needs the `host-interface` feature (off in the worker modules).
+#[cfg(feature = "host-interface")]
 #[sp_runtime_interface::runtime_interface]
 pub trait PolymeshCrypto {
     /// The interface's ABI version.
@@ -198,7 +201,7 @@ pub trait PolymeshCrypto {
     }
 }
 
-#[cfg(all(test, feature = "std"))]
+#[cfg(all(test, feature = "std", feature = "host-interface"))]
 mod tests {
     use super::*;
     use polymesh_signatures::{fn_dsa512, ml_dsa65, ml_dsa87};

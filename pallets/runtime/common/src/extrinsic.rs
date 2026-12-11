@@ -52,11 +52,11 @@ pub trait SignatureWeight {
 
 /// Weight to verify one signature of `scheme` in the runtime.
 ///
-/// PLACEHOLDERS until benchmarked on reference hardware (`pallet_signature_bench`). Taken from
-/// the PQ research benchmarks (Apple M3 Max), rounded up: the classical schemes use host
-/// functions (sr25519: 30.5 µs native); the post-quantum ones run in WASM: ML-DSA-65 88.0 µs and
-/// ML-DSA-87 144.6 µs (`libcrux-ml-dsa`), FN-DSA-512 20.8 µs (`fn-dsa`).  Ed25519 and ECDSA have
-/// not been measured: they use sr25519's figure.
+/// PLACEHOLDERS until benchmarked on reference hardware (`benchmark pallet --pallet
+/// pallet_signatures`). Taken from the PQ research benchmarks (Apple M3 Max), rounded up: the
+/// classical schemes use host functions (sr25519: 30.5 µs native); the post-quantum ones run in
+/// WASM: ML-DSA-65 88.0 µs and ML-DSA-87 144.6 µs (`libcrux-ml-dsa`), FN-DSA-512 20.8 µs
+/// (`fn-dsa`).  Ed25519 and ECDSA have not been measured: they use sr25519's figure.
 pub const fn verify_weight(scheme: SchemeId) -> Weight {
     let micros = match scheme {
         SchemeId::Ed25519 | SchemeId::Sr25519 | SchemeId::Ecdsa | SchemeId::Eth => 35,

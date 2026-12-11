@@ -11746,7 +11746,7 @@ dependencies = [
 [[package]]
 name = "polymesh-signatures"
 version = "0.1.0"
-source = "git+https://github.com/PolymeshAssociation/polymesh-api?branch=pqc-multisignature-poc#1a0e4efcc0239da59bb1da93f7aa37851ae8fb47"
+source = "git+https://github.com/PolymeshAssociation/polymesh-api?branch=pqc-multisignature-poc#3d43e27b651a06b25f8e384fd18407a015d9fa1f"
 dependencies = [
  "fn-dsa-comm",
  "fn-dsa-kgen",
@@ -11844,11 +11844,15 @@ dependencies = [
  "parity-scale-codec",
  "parking_lot 0.12.5",
  "polkavm 0.33.1",
+ "polymesh-crypto-host",
+ "polymesh-signatures",
  "polymesh-worker-common",
+ "polymesh-worker-protocol-crypto",
  "polymesh-worker-protocol-testing",
  "rayon",
  "schnellru",
  "serde_json",
+ "sp-core",
  "sp-maybe-compressed-blob",
  "sp-panic-handler",
  "wasmer",
@@ -11895,6 +11899,7 @@ dependencies = [
  "parity-scale-codec",
  "polymesh-worker",
  "polymesh-worker-common",
+ "polymesh-worker-protocol-crypto",
  "polymesh-worker-protocol-dart-v1",
  "polymesh-worker-protocol-testing",
  "sp-maybe-compressed-blob",
@@ -11913,6 +11918,7 @@ dependencies = [
  "polymesh-worker-common",
  "polymesh-worker-extension",
  "scale-info",
+ "sp-io",
  "sp-std",
 ]
 

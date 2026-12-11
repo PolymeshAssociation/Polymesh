@@ -231,17 +231,20 @@ Unmeasured: the worker's per-request overhead for a ~100 µs verification, and w
 module beats the runtime's own WASM for these algorithms. Both need benchmarking before v8.x
 weights are set.
 
-## 8a. POC status (2026-12-10)
+## 8a. POC status (2026-12-11)
 
 - `crypto-host/` (`polymesh-crypto-host`): algorithm ids, `VerifyStatus`, the shared
   implementation (`verify`, `verify_batch`, `call`; no `call` ops yet) and the `PolymeshCrypto`
-  runtime interface. The node registers its host functions (`src/service.rs`, `host_workers` and
+  runtime interface (behind the `host-interface` feature, which the worker modules leave off). The node registers its host functions (`src/service.rs`, `host_workers` and
   `host_curves` builds); no runtime imports them. Native code is the same pure-Rust crates as the
   WASM path (`libcrux-ml-dsa` portable, `fn-dsa`); SIMD builds are not enabled yet.
 - `worker/protocol/crypto` (`polymesh-worker-protocol-crypto`, protocol id `0x43`): requests and
-  responses mirroring the interface, executed by the shared implementation. Not yet done: the
-  native backend registration, PolkaVM/WASM module builds (and their committed blobs), and the
-  runtime `PqVerifier` that sends requests to it.
+  responses mirroring the interface, executed by the shared implementation. The native backend
+  runs it (`worker/native`, child-process `.so` or in-process), and the node embeds the PolkaVM and
+  WASM modules (`worker/modules/crypto/v1/`, built with `./worker/rebuild.sh crypto` and checked by
+  CI like the DART modules). `polymesh worker-self-test` also tests the native module. Not yet
+  done: the runtime `PqVerifier` that sends requests to it (and registering the module config on
+  chain through `pallet-worker-modules`).
 
 ## 9. Open questions
 

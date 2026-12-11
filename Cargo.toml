@@ -400,7 +400,7 @@ polymesh-runtime-common = { workspace = true, default-features = false }
 # Host MSM and hash to curve.
 polymesh-native-crypto = { workspace = true, default-features = false }
 # `PolymeshCrypto` host functions (registered, not yet imported by the runtimes).
-polymesh-crypto-host = { workspace = true, default-features = false }
+polymesh-crypto-host = { workspace = true, default-features = false, features = ["host-interface"] }
 
 # Polymesh worker service
 polymesh-worker = { workspace = true, default-features = false }

@@ -42,6 +42,34 @@ pub fn self_test_dart_v1() -> Result<(), WorkerError> {
     }
 }
 
+/// Verify that the embedded native crypto module loads, initializes, and verifies a signature
+/// request (an unsupported algorithm id must come back as "unsupported").
+pub fn self_test_crypto() -> Result<(), WorkerError> {
+    use polymesh_worker_protocol_crypto::{CryptoWorkRequest, CryptoWorkResponse, VerifyStatus};
+
+    let module = NativeBackend
+        .load_module(&polymesh_worker_protocol_crypto::PROTOCOL.encode())
+        .ok_or(WorkerError::NoBackendAvailable)?;
+    let mut instance = module
+        .instantiate()
+        .ok_or(WorkerError::ModuleInitializationFailed)?;
+    instance.initialize(None)?;
+
+    let req = CryptoWorkRequest::Verify {
+        alg: 1,
+        public: Vec::new(),
+        message: b"m".to_vec(),
+        signature: Vec::new(),
+    };
+    match instance.execute(&WorkRequest::new(&req))? {
+        Ok(res) => match res.decode::<CryptoWorkResponse>() {
+            Ok(CryptoWorkResponse::Verify(s)) if s == VerifyStatus::Unsupported as u32 => Ok(()),
+            _ => Err(WorkerError::ModuleExecutionFailed),
+        },
+        Err(_) => Err(WorkerError::ModuleExecutionFailed),
+    }
+}
+
 pub fn execute_native_work(
     execute: impl FnOnce() -> WorkResponseResult,
 ) -> Result<WorkResponseResult, WorkerError> {
@@ -85,6 +113,8 @@ impl Backend for NativeBackend {
         let protocol = Protocol::decode(&mut &module_bytes[..]).ok()?;
         if protocol == polymesh_worker_protocol_dart_v1::PROTOCOL {
             mode::dart_module()
+        } else if protocol == polymesh_worker_protocol_crypto::PROTOCOL {
+            mode::crypto_module()
         } else if protocol == polymesh_worker_protocol_testing::PROTOCOL {
             mode::testing_module()
         } else {

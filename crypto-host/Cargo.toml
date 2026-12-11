@@ -14,15 +14,18 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(substrate_runtime)'] }
 [dependencies]
 codec = { workspace = true, default-features = false, features = ["derive"] }
 polymesh-signatures = { workspace = true, default-features = false }
-sp-runtime-interface = { workspace = true, default-features = false }
+# Only for the `PolymeshCrypto` host functions; worker modules build without it.
+sp-runtime-interface = { workspace = true, default-features = false, optional = true }
 
 [dev-dependencies]
 sp-core = { workspace = true }
 
 [features]
-default = ["std"]
+default = ["std", "host-interface"]
+# The `PolymeshCrypto` runtime interface (node host functions / runtime imports).
+host-interface = ["dep:sp-runtime-interface"]
 std = [
     "codec/std",
     "polymesh-signatures/std",
-    "sp-runtime-interface/std",
+    "sp-runtime-interface?/std",
 ]
