@@ -33,6 +33,7 @@ mod limits {
     pub const DESCRIPTION_LEN: usize = 10;
     pub const URL_LEN: usize = 50;
     pub const PROPOSAL_PADDING_LEN: usize = 100;
+    pub const PROPOSAL_MAX_LEN: u32 = 1_000;
     pub const VOTERS_A_NUM: usize = 10;
     pub const VOTERS_B_NUM: usize = 10;
     pub const PROPOSALS_NUM: u32 = 5;
@@ -43,6 +44,7 @@ mod limits {
     pub const DESCRIPTION_LEN: usize = 1_000;
     pub const URL_LEN: usize = 500;
     pub const PROPOSAL_PADDING_LEN: usize = 10_000;
+    pub const PROPOSAL_MAX_LEN: u32 = 7_000_000;
     pub const VOTERS_A_NUM: usize = 200;
     pub const VOTERS_B_NUM: usize = 200;
     pub const PROPOSALS_NUM: u32 = 100;
@@ -84,7 +86,12 @@ fn expiry_verify<T: Config>() {
 
 /// Makes a proposal.
 fn make_proposal<T: Config>() -> (Box<T::Proposal>, Url, PipDescription) {
-    let content = vec![b'X'; PROPOSAL_PADDING_LEN];
+    make_proposal_with_len::<T>(PROPOSAL_PADDING_LEN)
+}
+
+/// Makes a proposal whose `remark` payload is `len` bytes long.
+fn make_proposal_with_len<T: Config>(len: usize) -> (Box<T::Proposal>, Url, PipDescription) {
+    let content = vec![b'X'; len];
     let proposal = Box::new(frame_system::Call::<T>::remark { remark: content }.into());
     let url = Url::try_from(vec![b'X'; URL_LEN].as_slice()).unwrap();
     let description = PipDescription::try_from(vec![b'X'; DESCRIPTION_LEN].as_slice()).unwrap();
@@ -226,8 +233,11 @@ benchmarks! {
     }
 
     propose_from_community {
+        // Encoded length of the proposal: it is encoded, hashed and written to storage.
+        let b in 0 .. PROPOSAL_MAX_LEN;
+
         let user = user::<T>("proposer", 0);
-        let (proposal, url, description) = make_proposal::<T>();
+        let (proposal, url, description) = make_proposal_with_len::<T>(b as usize);
         let some_url = Some(url.clone());
         let some_desc = Some(description.clone());
         let origin = user.origin();
