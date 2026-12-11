@@ -1,0 +1,28 @@
+{
+  "protocol": {
+    "id": 67,
+    "version": {
+      "major": 1,
+      "minor": 0,
+      "patch": 0
+    }
+  },
+  "initialization_method": "SaveContextFromFirstInstance",
+  "modules": [
+    {
+      "module_kind": "PolkaVM",
+      "module_version": 2,
+      "code_hash": "0x56384e899efdd833d4576652c13092b05da5c2fdde7bef4d3e46a973aab763dc"
+    },
+    {
+      "module_kind": "Wasm",
+      "module_version": 2,
+      "code_hash": "0xea5c4e092ce67d310d62fa7e7cd0fe055d3c2b23f743eb62bb2b0a04e2e3b363"
+    },
+    {
+      "module_kind": "Native",
+      "module_version": 1,
+      "code_hash": "0xa53411e854d1149387eb5929a4d9382f10ad457e304ffd2d357858b1dbaaba09"
+    }
+  ]
+}
