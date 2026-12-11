@@ -75,6 +75,7 @@ use serde::{Deserialize, Serialize};
 use sp_runtime::traits::Zero;
 use sp_std::prelude::*;
 
+use pallet_asset::MandatoryMediators;
 use pallet_identity::PermissionedCallOriginData;
 use polymesh_primitives::asset::AssetId;
 use polymesh_primitives::protocol_fee::{ChargeProtocolFee, ProtocolOp};
@@ -151,7 +152,7 @@ pub mod pallet {
     pub const PER_SHARE_PRECISION: Balance = 1_000_000;
 
     #[pallet::config]
-    pub trait Config: frame_system::Config + ca::Config {}
+    pub trait Config: frame_system::Config + ca::Config + pallet_settlement::Config {}
 
     #[pallet::pallet]
     pub struct Pallet<T>(_);
@@ -413,6 +414,9 @@ pub mod pallet {
         DistributionAmountIsZero,
         /// Distribution `per_share` cannot be zero.
         DistributionPerShareIsZero,
+        /// The distribution currency has mandatory mediators or venue filtering enabled,
+        /// which cannot be enforced on distribution payouts.
+        CurrencyHasTransferRestrictions,
     }
 }
 
@@ -629,6 +633,8 @@ impl<T: Config> Pallet<T> {
             gain / ONE_UNIT * ONE_UNIT
         };
 
+        Self::ensure_currency_unrestricted(&dist.currency)?;
+
         // Unlock `benefit` of `currency` from the calling agent's portfolio.
         Self::unlock(&dist, benefit)?;
 
@@ -657,6 +663,19 @@ impl<T: Config> Pallet<T> {
             actor, holder, ca_id, dist, benefit, tax,
         ));
 
+        Ok(())
+    }
+
+    /// Ensures `currency` has no mandatory mediators and no venue filtering.
+    ///
+    /// Payouts use `Asset::base_transfer`, outside settlement, so neither restriction
+    /// could be enforced on them.
+    fn ensure_currency_unrestricted(currency: &AssetId) -> DispatchResult {
+        ensure!(
+            MandatoryMediators::<T>::get(currency).is_empty()
+                && !pallet_settlement::Pallet::<T>::venue_filtering_enabled(currency),
+            Error::<T>::CurrencyHasTransferRestrictions
+        );
         Ok(())
     }
 
@@ -715,6 +734,8 @@ impl<T: Config> Pallet<T> {
             !expired(expires_at, payment_at),
             Error::<T>::ExpiryBeforePayment
         );
+
+        Self::ensure_currency_unrestricted(&currency)?;
 
         // Ensure CA doesn't have a distribution yet.
         ensure!(
