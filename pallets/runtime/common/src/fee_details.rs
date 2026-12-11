@@ -63,8 +63,20 @@ where
         auth_id: &u64,
         call_type: CallType,
     ) -> Result<AccountId, InvalidTransaction> {
-        if let Some(auth) = Identity::<A>::get_valid_auth(&Signatory::Account(account_id), auth_id)
-        {
+        TxFeeHandler::<A>::get_signatory_payers_account(
+            &Signatory::Account(account_id),
+            auth_id,
+            call_type,
+        )
+    }
+
+    /// Returns the account that will pay for a call on `target`'s authorization `auth_id`.
+    fn get_signatory_payers_account(
+        target: &Signatory<AccountId>,
+        auth_id: &u64,
+        call_type: CallType,
+    ) -> Result<AccountId, InvalidTransaction> {
+        if let Some(auth) = Identity::<A>::get_valid_auth(target, auth_id) {
             match call_type {
                 CallType::RemoveAuthorization => {
                     return Ok(TxFeeHandler::<A>::get_did_primary_key(auth.authorized_by)?);
@@ -135,6 +147,13 @@ where
             pallet_multisig::Votes::<A>::get((multisig, proposal_id), &caller_acc_id)
         };
 
+        // Returns true if the caller is the proposer and may still retract its proposal,
+        // i.e. its own approval is the only vote cast (mirrors `base_reject`).
+        let can_retract = |multisig: &AccountId, proposal_id: &u64| {
+            pallet_multisig::ProposalVoteCounts::<A>::get(multisig, proposal_id)
+                .is_some_and(|votes| votes.approvals == 1 && votes.rejections == 0)
+        };
+
         // Returns the proposal id for the given multisig and auth_id.
         let get_proposal_id = |multisig: &AccountId, auth_id: &u64| {
             pallet_multisig::AuthToProposalId::<A>::get(multisig, auth_id)
@@ -172,13 +191,21 @@ where
                 multisig,
                 proposal_id,
                 ..
-            }
-            | MultiSigCall::reject {
-                multisig,
-                proposal_id,
-                ..
             } => {
                 if already_voted(&multisig, &proposal_id) {
+                    return Err(InvalidTransaction::Custom(
+                        TransactionError::AlreadyVoted as u8,
+                    ));
+                }
+                let paying_acc =
+                    TxFeeHandler::<A>::get_multisig_payer(multisig.clone(), &caller_acc_id, None)?;
+                Ok(CallPaymentInfo::new(paying_acc, None, None))
+            }
+            MultiSigCall::reject {
+                multisig,
+                proposal_id,
+            } => {
+                if already_voted(&multisig, &proposal_id) && !can_retract(&multisig, &proposal_id) {
                     return Err(InvalidTransaction::Custom(
                         TransactionError::AlreadyVoted as u8,
                     ));
@@ -234,13 +261,20 @@ where
                 auth_id,
                 auth_issuer_pays: true,
             } => {
-                if target.as_account() != Some(&caller_acc_id) {
+                // Only the target (its account, or a key of its identity) may make the issuer pay.
+                let is_target = match target {
+                    Signatory::Account(account) => *account == caller_acc_id,
+                    Signatory::Identity(did) => {
+                        Identity::<A>::get_identity(&caller_acc_id) == Some(*did)
+                    }
+                };
+                if !is_target {
                     return Err(InvalidTransaction::Custom(
                         TransactionError::InvalidAuthorization as u8,
                     ));
                 }
-                let paying_acc = TxFeeHandler::<A>::get_payers_account(
-                    caller_acc_id,
+                let paying_acc = TxFeeHandler::<A>::get_signatory_payers_account(
+                    target,
                     auth_id,
                     CallType::RemoveAuthorization,
                 )?;

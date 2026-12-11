@@ -13,9 +13,13 @@ use pallet_multisig::{
 };
 use polymesh_primitives::constants::currency::POLY;
 use polymesh_primitives::multisig::ProposalState;
+use polymesh_primitives::traits::CurrentFeePayer;
 use polymesh_primitives::RocksDbWeight as DbWeight;
+use polymesh_primitives::TransactionError;
 use polymesh_primitives::{AccountId, AuthorizationData, ExtrinsicPermissions, PalletName};
 use polymesh_primitives::{PalletPermissions, Permissions, SecondaryKey, Signatory};
+use polymesh_runtime_develop::runtime::TxFeeHandler;
+use sp_runtime::transaction_validity::InvalidTransaction;
 
 use super::asset_test::set_timestamp;
 use super::next_block;
@@ -1229,6 +1233,22 @@ fn remove_admin_via_admin_successfully() {
     });
 }
 
+/// Runs the fee pre-check for `signer` rejecting `proposal_id`.
+fn reject_payment_info(
+    ms_address: &AccountId,
+    proposal_id: u64,
+    signer: &AccountId,
+) -> Result<polymesh_primitives::transaction_payment::CallPaymentInfo<AccountId>, InvalidTransaction>
+{
+    TxFeeHandler::call_payment_info(
+        &polymesh_runtime_develop::runtime::RuntimeCall::MultiSig(multisig::Call::reject {
+            multisig: ms_address.clone(),
+            proposal_id,
+        }),
+        signer.clone(),
+    )
+}
+
 #[test]
 fn proposal_owner_rejection() {
     ExtBuilder::default().build().execute_with(|| {
@@ -1263,7 +1283,9 @@ fn proposal_owner_rejection() {
         ));
         let proposal_id = NextProposalId::<TestStorage>::get(ms_address.clone()) - 1;
 
-        // The owner of the proposal should be able to reject it if no one else has voted
+        // The owner of the proposal should be able to reject it if no one else has voted,
+        // and the fee pre-check must not block that.
+        assert_ok!(reject_payment_info(&ms_address, proposal_id, &ferdie_key));
         assert_ok!(MultiSig::reject(
             ferdie.clone(),
             ms_address.clone(),
@@ -1338,6 +1360,16 @@ fn proposal_owner_rejection_denied() {
         assert_noop!(
             MultiSig::reject(ferdie, ms_address.clone(), proposal_id),
             Error::AlreadyVoted
+        );
+        // The fee pre-check rejects both votes too.
+        let already_voted = InvalidTransaction::Custom(TransactionError::AlreadyVoted as u8);
+        assert_eq!(
+            reject_payment_info(&ms_address, proposal_id, &ferdie_key),
+            Err(already_voted)
+        );
+        assert_eq!(
+            reject_payment_info(&ms_address, proposal_id, &bob_key),
+            Err(already_voted)
         );
 
         // The proposal status must be set to Active
