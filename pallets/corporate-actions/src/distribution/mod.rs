@@ -639,17 +639,21 @@ impl<T: Config> Pallet<T> {
         Self::unlock(&dist, benefit)?;
 
         // Transfer remainder (`gain`) to DID.
-        let to = PortfolioId::default_portfolio(holder);
-        Asset::<T>::base_transfer(
-            dist.from.clone().into(),
-            to.into(),
-            dist.currency,
-            gain,
-            None,
-            None,
-            actor.clone().risky_into_inner(),
-            weight_meter,
-        )?;
+        // When the holder is the distributor itself, the funds are already held by it,
+        // so unlocking `benefit` is the payout; a transfer would fail with `SenderSameAsReceiver`.
+        if holder != dist.from.did {
+            let to = PortfolioId::default_portfolio(holder);
+            Asset::<T>::base_transfer(
+                dist.from.clone().into(),
+                to.into(),
+                dist.currency,
+                gain,
+                None,
+                None,
+                actor.clone().risky_into_inner(),
+                weight_meter,
+            )?;
+        }
 
         // Note that DID was paid.
         HolderPaid::<T>::insert((ca_id, holder), true);
