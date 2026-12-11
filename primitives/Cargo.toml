@@ -43,6 +43,7 @@ scale-info = { workspace = true, default-features = false, features = [
 sp-application-crypto = { workspace = true, default-features = false, optional = true }
 sp-arithmetic = { workspace = true, default-features = false }
 sp-core = { workspace = true, default-features = false }
+polymesh-signatures = { workspace = true, default-features = false, features = ["type_info", "sp-io"] }
 sp-debug-derive = { workspace = true, default-features = false }
 sp-io = { workspace = true, default-features = false }
 sp-runtime = { workspace = true, default-features = false }
@@ -77,6 +78,7 @@ std = [
   "serde/std",
   "serde_bytes/std",
   "sp-core/std",
+  "polymesh-signatures/std",
   "sp-io/std",
   "sp-runtime-interface/std",
   "sp-runtime/std",

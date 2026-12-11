@@ -1138,7 +1138,7 @@ fn sign(checked_extrinsic: CheckedExtrinsic) -> UncheckedExtrinsic {
 }
 
 /// Returns transaction extra.
-fn signed_extra(nonce: Nonce) -> TxExtension {
+pub(crate) fn signed_extra(nonce: Nonce) -> TxExtension {
     (
         (
             frame_system::AuthorizeCall::new(),

@@ -18,6 +18,20 @@ edition = "2021"
 #polymesh-api-tester = { path = "../../polymesh-api/crates/polymesh-api-tester/" }
 #polymesh-api-codegen = { path = "../../polymesh-api/crates/polymesh-api-codegen/" }
 #polymesh-api-codegen-macro = { path = "../../polymesh-api/crates/polymesh-api-codegen-macro/" }
+# ---- PQC POC ONLY: `polymesh-api` branch `pqc-multisignature-poc`. Revert before merging. ----
+polymesh-api = { git = "https://github.com/PolymeshAssociation/polymesh-api", branch = "pqc-multisignature-poc" }
+polymesh-api-client = { git = "https://github.com/PolymeshAssociation/polymesh-api", branch = "pqc-multisignature-poc" }
+polymesh-api-client-extras = { git = "https://github.com/PolymeshAssociation/polymesh-api", branch = "pqc-multisignature-poc" }
+polymesh-api-tester = { git = "https://github.com/PolymeshAssociation/polymesh-api", branch = "pqc-multisignature-poc" }
+polymesh-api-codegen = { git = "https://github.com/PolymeshAssociation/polymesh-api", branch = "pqc-multisignature-poc" }
+polymesh-api-codegen-macro = { git = "https://github.com/PolymeshAssociation/polymesh-api", branch = "pqc-multisignature-poc" }
+# Local `../polymesh-api` checkout (same branch), for unpushed changes:
+#polymesh-api = { path = "../../polymesh-api/" }
+#polymesh-api-client = { path = "../../polymesh-api/crates/polymesh-api-client/" }
+#polymesh-api-client-extras = { path = "../../polymesh-api/crates/polymesh-api-client-extras/" }
+#polymesh-api-tester = { path = "../../polymesh-api/crates/polymesh-api-tester/" }
+#polymesh-api-codegen = { path = "../../polymesh-api/crates/polymesh-api-codegen/" }
+#polymesh-api-codegen-macro = { path = "../../polymesh-api/crates/polymesh-api-codegen-macro/" }
 
 # DART
 # Curve tree dependencies

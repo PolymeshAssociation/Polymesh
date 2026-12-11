@@ -20,6 +20,12 @@ pub fn testing_module() -> Option<Box<dyn BackendModule>> {
     )))
 }
 
+pub fn crypto_module() -> Option<Box<dyn BackendModule>> {
+    process_module(polymesh_worker::decompress_module_code(include_bytes!(
+        concat!(env!("OUT_DIR"), "/polymesh-worker-protocol-crypto.so.zst")
+    )))
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -38,6 +44,11 @@ mod tests {
             include_bytes!(concat!(
                 env!("OUT_DIR"),
                 "/polymesh-worker-protocol-testing.so.zst"
+            ))
+            .as_slice(),
+            include_bytes!(concat!(
+                env!("OUT_DIR"),
+                "/polymesh-worker-protocol-crypto.so.zst"
             ))
             .as_slice(),
         ] {

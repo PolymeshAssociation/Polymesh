@@ -566,7 +566,7 @@ impl IntegrationUser for User {
 pub async fn sign_with_key<S: Signer, T: sp_core::Encode>(
     signer: &S,
     message: &T,
-) -> Result<sp_runtime::MultiSignature> {
+) -> Result<polymesh_api::client::MultiSignature> {
     let encoded = {
         use crate::client::{BytesPayload, Encoded};
         use sp_core::Encode;
