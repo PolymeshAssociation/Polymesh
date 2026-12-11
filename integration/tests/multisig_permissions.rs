@@ -263,7 +263,7 @@ impl MuliSigState {
         res.wait_finalized().await?;
         if self.sigs_required > 1 {
             let id = get_ms_proposal_id(&mut res).await?;
-            let weight = Weight::from_parts(10_000_000_000, 0);
+            let weight = Weight::from_parts(20_000_000_000, 0);
             let approve_call =
                 self.api
                     .call()
