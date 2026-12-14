@@ -379,12 +379,11 @@ impl GenerateDartProofRequest {
                 key_index,
                 accept,
             } => {
-                let med_enc = leg_enc.mediator_encryption(key_index)?;
                 let proof = MediatorAffirmationProof::new_with_context(
                     &mut rng,
                     &leg_ref,
                     ctx.as_deref().unwrap_or_default(),
-                    &med_enc,
+                    &leg_enc,
                     &keys,
                     key_index,
                     accept,

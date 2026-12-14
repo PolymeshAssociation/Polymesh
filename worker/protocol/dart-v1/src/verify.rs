@@ -245,16 +245,20 @@ impl VerifyDartAssetRequest {
                 mediator: None,
                 proof,
             } => {
-                let med_enc = leg_enc.mediator_encryption(proof.key_index)?;
-                proof.verify_with_context(ctx.as_deref().unwrap_or_default(), &med_enc)?;
+                // Hidden asset ID: the lookup is only for revealed legs, so it is never called.
+                proof.verify_with_context(ctx.as_deref().unwrap_or_default(), &leg_enc, |_, _| {
+                    Err(DartError::NotAParty)
+                })?;
             }
             Self::MediatorAffirmation {
                 ctx,
-                leg_enc: _,
+                leg_enc,
                 mediator: Some(mediator),
                 proof,
             } => {
-                proof.verify_revealed_with_context(ctx.as_deref().unwrap_or_default(), mediator)?;
+                proof.verify_with_context(ctx.as_deref().unwrap_or_default(), &leg_enc, |_, _| {
+                    Ok(mediator)
+                })?;
             }
             Self::SenderCounterUpdate {
                 ctx,
