@@ -570,6 +570,7 @@ impl DartProofSubmitter {
                 &self.account,
                 FEE_ASSET_ID,
                 amount,
+                0,
                 &did.0[..],
             )?;
             (proof, state)

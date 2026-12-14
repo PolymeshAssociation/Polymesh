@@ -3,8 +3,8 @@
     "id": 80,
     "version": {
       "major": 1,
-      "minor": 0,
-      "patch": 1
+      "minor": 1,
+      "patch": 0
     }
   },
   "initialization_method": "SaveContextFromFirstInstance",
@@ -17,12 +17,12 @@
     {
       "module_kind": "Wasm",
       "module_version": 2,
-      "code_hash": "0x67f370042b32a43c60b811d2ee7aa41cc7f77a8933af7e2651c81f52316d4adb"
+      "code_hash": "0xcd337c9bea00f4ddc446c569d3bd96f5a1e9d0e98ccdf47e8b8e16d62c28fce2"
     },
     {
       "module_kind": "Native",
       "module_version": 1,
-      "code_hash": "0x29ccbdb785fefba3b1539c6d699cee20be6fc8397051080b2604edfd6c98b3d7"
+      "code_hash": "0xd0e3f9b828cef29b5714409fda36fcfdd5de2f6aa693a41cb2c1c2db9efd040d"
     }
   ]
 }

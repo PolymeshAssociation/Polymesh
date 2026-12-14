@@ -5225,8 +5225,8 @@ dependencies = [
 
 [[package]]
 name = "polymesh-dart"
-version = "1.0.1"
-source = "git+https://github.com/PolymeshAssociation/polymesh-dart?tag=dart-v1.0.1#022cee37319a338b3a06e5f0eb3b2b997c83e231"
+version = "1.2.0"
+source = "git+https://github.com/PolymeshAssociation/polymesh-dart?branch=patch28#01883d5f2c39f763e0c0e95e6d93b0289a1b8312"
 dependencies = [
  "ark-dlog-gadget",
  "ark-ec 0.5.0",
@@ -5262,8 +5262,8 @@ dependencies = [
 
 [[package]]
 name = "polymesh-dart-bp"
-version = "1.0.1"
-source = "git+https://github.com/PolymeshAssociation/polymesh-dart?tag=dart-v1.0.1#022cee37319a338b3a06e5f0eb3b2b997c83e231"
+version = "1.2.0"
+source = "git+https://github.com/PolymeshAssociation/polymesh-dart?branch=patch28#01883d5f2c39f763e0c0e95e6d93b0289a1b8312"
 dependencies = [
  "ark-dlog-gadget",
  "ark-ec 0.5.0",
@@ -5294,8 +5294,8 @@ dependencies = [
 
 [[package]]
 name = "polymesh-dart-common"
-version = "1.0.1"
-source = "git+https://github.com/PolymeshAssociation/polymesh-dart?tag=dart-v1.0.1#022cee37319a338b3a06e5f0eb3b2b997c83e231"
+version = "1.1.0"
+source = "git+https://github.com/PolymeshAssociation/polymesh-dart?branch=patch28#01883d5f2c39f763e0c0e95e6d93b0289a1b8312"
 
 [[package]]
 name = "polymesh-precompiles"

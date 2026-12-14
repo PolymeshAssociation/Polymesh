@@ -1,6 +1,6 @@
 [package]
 name = "polymesh-worker-protocol-dart-v1"
-version = "1.0.1"
+version = "1.1.0"
 authors = ["Polymesh Labs"]
 license-file = "../../../LICENSE"
 repository = "https://github.com/PolymeshAssociation/Polymesh"

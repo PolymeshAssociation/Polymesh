@@ -36,9 +36,9 @@ schnorr_pok = { git = "https://github.com/PolymeshAssociation/crypto", tag = "da
 #polymesh-dart = { path = "../polymesh-dart" }
 #polymesh-dart-bp = { path = "../polymesh-dart/dart-bp" }
 #polymesh-dart-common = { path = "../polymesh-dart/dart-common" }
-polymesh-dart = { git = "https://github.com/PolymeshAssociation/polymesh-dart", tag = "dart-v1.0.1" }
-polymesh-dart-bp = { git = "https://github.com/PolymeshAssociation/polymesh-dart", tag = "dart-v1.0.1" }
-polymesh-dart-common = { git = "https://github.com/PolymeshAssociation/polymesh-dart", tag = "dart-v1.0.1" }
+polymesh-dart = { git = "https://github.com/PolymeshAssociation/polymesh-dart", branch = "patch28" }
+polymesh-dart-bp = { git = "https://github.com/PolymeshAssociation/polymesh-dart", branch = "patch28" }
+polymesh-dart-common = { git = "https://github.com/PolymeshAssociation/polymesh-dart", branch = "patch28" }
 
 # Polymesh changes to Arkworks.
 #ark-serialize = { path = "../arkworks-algebra/serialize" }
@@ -139,7 +139,7 @@ members = [
 exclude = ["contracts", "integration", "metadata-tools", "worker/protocol/dart-v0"]
 
 [workspace.package]
-version = "8.2.1"
+version = "8.2.2"
 authors = ["PolymeshAssociation"]
 license-file = "./LICENSE"
 edition = "2021"

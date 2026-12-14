@@ -313,10 +313,12 @@ impl VerifyDartAssetRequest {
                 )?;
             }
             Self::FeeAccountRegistration { did, proof } => {
-                proof.verify(did)?;
+                let mut rng = Rng::from_seed(seed);
+                proof.verify(did, &mut rng)?;
             }
             Self::BatchedFeeAccountRegistration { did, proof } => {
-                proof.verify(did)?;
+                let mut rng = Rng::from_seed(seed);
+                proof.verify(did, &mut rng)?;
             }
             Self::FeeAccountTopup { did, root, proof } => {
                 let mut rng = Rng::from_seed(seed);

@@ -494,7 +494,7 @@ impl GenerateDartProofRequest {
                 amount,
             } => {
                 let (proof, account_state) =
-                    FeeAccountRegistrationProof::new(&mut rng, &account, asset_id, amount, &did)?;
+                    FeeAccountRegistrationProof::new(&mut rng, &account, asset_id, amount, 0, &did)?;
                 Ok(GenerateDartProofResponse::FeeAccountRegistration {
                     proof,
                     account_state,
@@ -503,7 +503,7 @@ impl GenerateDartProofRequest {
             Self::BatchedFeeAccountRegistration { did, accounts } => {
                 let registrations = accounts
                     .iter()
-                    .map(|(acct, asset_id, amount)| (acct, *asset_id, *amount))
+                    .map(|(acct, asset_id, amount)| (acct, *asset_id, *amount, 0))
                     .collect::<Vec<_>>();
                 let (proof, account_states) = BatchedFeeAccountRegistrationProof::new(
                     &mut rng,

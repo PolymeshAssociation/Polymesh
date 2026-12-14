@@ -57,6 +57,7 @@ fn fee_account_root_expires_after_four_hours_for_all_uses() {
             &account.acct,
             FEE_ASSET_ID,
             100,
+            0,
             &[0; 32],
         )
         .unwrap();
@@ -164,6 +165,7 @@ fn confidential_assets_account_key_ownership_is_shared_between_asset_and_fee_acc
             &shared_keys.acct,
             FEE_ASSET_ID,
             100,
+            0,
             &owner_did_bytes,
         )
         .unwrap();
@@ -193,6 +195,7 @@ fn confidential_assets_account_key_ownership_is_shared_between_asset_and_fee_acc
             &fee_owned_by_other.acct,
             FEE_ASSET_ID,
             100,
+            0,
             &owner_did_bytes,
         )
         .unwrap();
@@ -229,6 +232,7 @@ fn confidential_assets_account_key_ownership_is_shared_between_asset_and_fee_acc
             &topup_keys.acct,
             FEE_ASSET_ID,
             100,
+            0,
             &other_did_bytes,
         )
         .unwrap();
@@ -575,7 +579,8 @@ fn confidential_assets_non_relayer_submission_context() {
 
         // Relayer-bound proofs still cannot be submitted through the direct path.
         let keys = AccountKeys::from_seed("SubmissionFee").unwrap();
-        let fee_state = FeeAccountState::new(&mut thread_rng(), &keys.acct.public, 0, 100).unwrap();
+        let (fee_state, _) =
+            FeeAccountState::new(&mut thread_rng(), &keys.acct.public, 0, 100, 0).unwrap();
         let context = polymesh_dart::relayer_batch_proof_context(&fee_state.nullifier().unwrap());
         let bound = submission_settlement(&context, 1, false);
         let batch = BatchedProofs {
@@ -666,6 +671,7 @@ fn confidential_assets_relayer_context_and_payment_persistence() {
                 &keys.acct,
                 FEE_ASSET_ID,
                 10_000_000,
+                0,
                 &[0; 32],
             )
             .unwrap();
