@@ -1650,6 +1650,8 @@ pub mod pallet {
         /// Removes the link between a ticker and an asset.
         ///
         /// This function allows the asset issuer or an external agent to unlink a ticker from an asset.
+        /// The caller keeps the ticker registration, which gets a fresh expiry
+        /// (`TickerConfig.registration_length` from now), so the ticker is not immediately free for others.
         ///
         /// # Arguments
         /// * `origin` - The origin of the call, which can be the primary or secondary key of an identity.
@@ -1661,6 +1663,7 @@ pub mod pallet {
         ///
         /// # Events
         /// * `TickerUnlinkedFromAsset` - When the ticker is successfully unlinked from the asset.
+        /// * `TickerRegistered` - With the ticker registration's new expiry.
         ///
         /// # Errors
         /// * `TickerNotRegisteredToCaller` - If the ticker is not registered to the caller.
@@ -3069,7 +3072,7 @@ impl<T: AssetConfig> Pallet<T> {
         let caller_did = ExternalAgents::<T>::ensure_perms(origin, &asset_id)?;
 
         // The caller must own the ticker
-        let ticker_registration = UniqueTickerRegistration::<T>::take(ticker)
+        let mut ticker_registration = UniqueTickerRegistration::<T>::get(ticker)
             .ok_or(Error::<T>::TickerRegistrationNotFound)?;
         ensure!(
             ticker_registration.owner == caller_did,
@@ -3082,11 +3085,18 @@ impl<T: AssetConfig> Pallet<T> {
             Error::<T>::TickerIsNotLinkedToTheAsset
         );
 
+        // The caller keeps the ticker registration, with a fresh expiry (linking cleared it).
+        let expiry = TickerConfig::<T>::get()
+            .registration_length
+            .map(|x| <pallet_timestamp::Pallet<T>>::get() + x);
+        ticker_registration.expiry = expiry;
+        UniqueTickerRegistration::<T>::insert(ticker, ticker_registration);
+
         // Removes the storage links
-        TickersOwnedByUser::<T>::remove(caller_did, ticker);
         TickerAssetId::<T>::remove(ticker);
         AssetIdTicker::<T>::remove(asset_id);
         Self::deposit_event(Event::TickerUnlinkedFromAsset(caller_did, ticker, asset_id));
+        Self::deposit_event(Event::TickerRegistered(caller_did, ticker, expiry));
         Ok(())
     }
 

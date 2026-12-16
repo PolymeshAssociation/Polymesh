@@ -348,3 +348,46 @@ fn disable_member_we() {
         vec![alice_id, bob_id, charlie_id]
     );
 }
+
+#[test]
+fn remove_inactive_member_keeps_order() {
+    ExtBuilder::default().build().execute_with(|| {
+        let root = Origin::from(frame_system::RawOrigin::Root);
+        let mut ids = [
+            Sr25519Keyring::Alice,
+            Sr25519Keyring::Bob,
+            Sr25519Keyring::Charlie,
+            Sr25519Keyring::Dave,
+        ]
+        .iter()
+        .map(|k| register_keyring_account(*k).unwrap())
+        .collect::<Vec<_>>();
+        ids.sort();
+
+        assert_ok!(CommitteeGroup::reset_members(root.clone(), ids.clone()));
+        for id in &ids {
+            assert_ok!(CommitteeGroup::disable_member(
+                root.clone(),
+                *id,
+                None,
+                None
+            ));
+        }
+
+        let inactive_ids = || -> Vec<IdentityId> {
+            CommitteeGroup::inactive_members()
+                .iter()
+                .map(|m| m.id)
+                .collect()
+        };
+        assert_eq!(inactive_ids(), ids);
+
+        // Removing the first inactive member must not move the last one into its place.
+        assert_ok!(CommitteeGroup::remove_member(root.clone(), ids[0]));
+        assert_eq!(inactive_ids(), ids[1..].to_vec());
+
+        // The last member is still found by lookups.
+        assert_ok!(CommitteeGroup::remove_member(root.clone(), ids[3]));
+        assert_eq!(inactive_ids(), ids[1..3].to_vec());
+    });
+}

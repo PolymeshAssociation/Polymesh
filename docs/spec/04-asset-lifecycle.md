@@ -76,8 +76,9 @@ used by compliance/statistics/checkpoints.
   (lib.rs:2062).
 - Link to asset: `link_ticker_to_asset_id` (lib.rs:1610 → 2814) — caller must be *agent AND
   ticker owner*; **linking clears expiry to `None`** (permanent, lib.rs:2837); 1:1 both ways
-  (lib.rs:2845-2850). `unlink_ticker_from_asset_id` (lib.rs:1640 → 2858) **deletes the ticker
-  registration entirely** (`take`, lib.rs:2867).
+  (lib.rs:2845-2850). `unlink_ticker_from_asset_id` (lib.rs:1640 → 2858) **keeps the ticker
+  registration with the caller but gives it a fresh expiry** (`now + registration_length`, or
+  `None` when no length is configured), so the unlinked ticker is not immediately free for others.
 
 ## 3. Fungible lifecycle
 
@@ -126,9 +127,9 @@ used by compliance/statistics/checkpoints.
 
 | Layer | Set by | Blocks | Ref |
 |---|---|---|---|
-| `Frozen` (asset-wide) | agent `freeze`/`unfreeze` (lib.rs:848/871) | all settlement transfers (`ensure_asset_is_not_frozen` lib.rs:3434, checked lib.rs:3406); **not** issue/redeem; controller transfers exempt | :443 |
+| `Frozen` (asset-wide) | agent `freeze`/`unfreeze` (lib.rs:848/871) | settlement transfers, including the lock-time dry run (`ensure_asset_is_not_frozen` lib.rs:3731, checked lib.rs:3703); **not** execution of an already-locked `SettleAfterLock` instruction (`simplified_*_transfer` skips it by design, see 10-settlement §6); **not** issue/redeem; controller transfers exempt | :443 |
 | `FrozenBalance` (amount per holder) | agent `set_frozen_tokens` (lib.rs:1840 → 4431-4460) | reduces available balance: available = balance − locked − frozen (lib.rs:3853-3858); controller transfers bypass and *reduce* it (lib.rs:4207-4218) | :645 |
-| `FrozenAccounts` (bool per holder) | agent `set_holder_frozen` (lib.rs:1852 → 3026) | holder as **sender** only (`ensure_holder_is_not_frozen` lib.rs:3443-3459) | :657 |
+| `FrozenAccounts` (bool per holder) | agent `set_holder_frozen` (lib.rs:1852 → 3026) | holder as **sender** only (`ensure_holder_is_not_frozen` lib.rs:3443-3459), including fungible `redeem` and `redeem_nft` | :657 |
 | `Nft::FrozenNFT` (bool per `(asset, holder, nft_id)`) | agent `Nft::set_nfts_frozen` | the NFT leaving that holder by any path: settlement transfer and affirmation lock, locked (`simplified_nft_transfer`) execution, same-DID `transfer_funds`, `move_portfolio_funds`, redeem; reported by `nft_transfer_report` even with `skip_locked_check`. Enforced again as a backstop where the NFT leaves the holder (`remove_nft_from_asset_holder` for accounts, `pallet_portfolio::remove_nft_from_portfolio` for portfolios). Controller transfers exempt and unfreeze the NFTs they take (reverted if the transfer fails). Can be set for a holder that doesn't hold the NFT yet (ERC-7943) | nft `FrozenNFT` |
 
 ### Documents & funding rounds
@@ -162,8 +163,9 @@ guards (:513-518). Holder placement: portfolio (via portfolio pallet) or account
 
 ### Burn (`redeem_nft`, :258 → base :540)
 
-Caller: agent + holding perms **with custody** (:556). NFT must be held and not locked
-(:560-567). Metadata drained (:581); account-key strong ref removed when holdings empty
+Caller: agent + holding perms **with custody** (:556). NFT must be held, not locked and not
+frozen for the holder (`FrozenNFT`), and the holder must not be frozen (`FrozenAccounts` /
+portfolio freeze, via `ensure_holder_is_not_frozen`, as fungible `redeem` and `lock_nft` do). Metadata drained (:581); account-key strong ref removed when holdings empty
 (:1026-1030).
 
 ### Approvals (`approve`, call_index 5; `set_approval_for_all`, call_index 6)

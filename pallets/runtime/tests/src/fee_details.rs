@@ -345,3 +345,68 @@ fn stale_authorizations_not_paid_by_issuer_and_removable() {
         );
     });
 }
+
+#[test]
+fn remove_identity_authorization_issuer_pays() {
+    ExtBuilder::default().monied(true).build().execute_with(|| {
+        let alice_did = register_keyring_account(Sr25519Keyring::Alice).unwrap();
+        let _ = register_keyring_account(Sr25519Keyring::Bob).unwrap();
+        let charlie_did = register_keyring_account(Sr25519Keyring::Charlie).unwrap();
+        let alice_account = Sr25519Keyring::Alice.to_account_id();
+        let bob_account = Sr25519Keyring::Bob.to_account_id();
+        let charlie_account = Sr25519Keyring::Charlie.to_account_id();
+        let dave_account = Sr25519Keyring::Dave.to_account_id();
+        add_secondary_key(alice_did, dave_account.clone());
+
+        // Charlie issues an authorization to Alice's identity.
+        let alice_signatory = Signatory::Identity(alice_did);
+        assert_ok!(Identity::add_authorization(
+            Origin::signed(charlie_account.clone()),
+            alice_signatory.clone(),
+            AuthorizationData::RotatePrimaryKey,
+            None,
+        ));
+        let auth_id = get_last_auth_id(&alice_signatory);
+        let remove_call = RuntimeCall::Identity(identity::Call::remove_authorization {
+            target: alice_signatory.clone(),
+            auth_id,
+            auth_issuer_pays: true,
+        });
+        let issuer_pays = Ok(CallPaymentInfo::new(
+            charlie_account.clone(),
+            Some(auth_id),
+            Some(alice_signatory.clone()),
+        ));
+
+        // Any key of the target identity can make the issuer pay.
+        assert_eq!(
+            TxFeeHandler::call_payment_info(&remove_call, alice_account.clone()),
+            issuer_pays
+        );
+        assert_eq!(
+            TxFeeHandler::call_payment_info(&remove_call, dave_account),
+            issuer_pays
+        );
+
+        // Keys of other identities cannot, including the issuer's.
+        let invalid_auth = InvalidTransaction::Custom(TransactionError::InvalidAuthorization as u8);
+        for other in [bob_account, charlie_account] {
+            assert_eq!(
+                TxFeeHandler::call_payment_info(&remove_call, other),
+                Err(invalid_auth)
+            );
+        }
+
+        // The pallet accepts the removal by the target.
+        assert_ok!(Identity::remove_authorization(
+            Origin::signed(alice_account),
+            alice_signatory.clone(),
+            auth_id,
+            true,
+        ));
+        assert_eq!(
+            identity::NumberOfGivenAuths::<TestStorage>::get(charlie_did),
+            0
+        );
+    });
+}

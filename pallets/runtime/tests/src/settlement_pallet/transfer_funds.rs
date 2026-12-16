@@ -452,6 +452,56 @@ fn nft_same_identity_transfer_succeeds() {
 }
 
 #[test]
+fn nft_same_identity_transfer_rejects_duplicates_and_too_many_nfts() {
+    ExtBuilder::default().build().execute_with(|| {
+        let alice = User::new(Sr25519Keyring::Alice);
+        let asset_id = create_and_issue_nft_to_account(&alice);
+        let from = Some(AssetHolder::Account(alice.acc()));
+        let to = AssetHolder::Portfolio(PortfolioId::default_portfolio(alice.did));
+        let nft_fund = |ids: Vec<NFTId>| Fund {
+            description: FundDescription::NonFungible(NFTs::new_unverified(asset_id, ids)),
+            memo: None,
+        };
+
+        assert_noop!(
+            Settlement::transfer_funds(
+                alice.origin(),
+                from.clone(),
+                to.clone(),
+                nft_fund(vec![NFTId(1), NFTId(1)]),
+            ),
+            NFTError::DuplicatedNFTId
+        );
+
+        let max = <TestStorage as pallet_nft::Config>::MaxNumberOfNFTsCount::get() as u64;
+        assert_noop!(
+            Settlement::transfer_funds(
+                alice.origin(),
+                from.clone(),
+                to.clone(),
+                nft_fund((1..=max + 1).map(NFTId).collect()),
+            ),
+            NFTError::MaxNumberOfNFTsPerLegExceeded
+        );
+
+        // `can_transfer_funds` agrees with the extrinsic.
+        let mut meter = polymesh_primitives::weight_meter::WeightMeter::max_limit_no_minimum();
+        assert!(!Nft::can_transfer_funds(
+            &AssetHolder::Account(alice.acc()),
+            &to,
+            &NFTs::new_unverified(asset_id, vec![NFTId(1), NFTId(1)]),
+            &mut meter,
+        ));
+        assert!(Nft::can_transfer_funds(
+            &AssetHolder::Account(alice.acc()),
+            &to,
+            &NFTs::new_unverified(asset_id, vec![NFTId(1)]),
+            &mut meter,
+        ));
+    });
+}
+
+#[test]
 fn nft_cross_identity_creates_settlement() {
     ExtBuilder::default().build().execute_with(|| {
         let alice = User::new(Sr25519Keyring::Alice);

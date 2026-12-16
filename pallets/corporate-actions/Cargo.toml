@@ -15,6 +15,7 @@ pallet-external-agents = { workspace = true, default-features = false }
 pallet-identity = { workspace = true, default-features = false }
 pallet-asset = { workspace = true, default-features = false }
 pallet-portfolio = { workspace = true, default-features = false }
+pallet-settlement = { workspace = true, default-features = false }
 
 # Other
 serde = { version = "1.0.104", default-features = false }
@@ -50,6 +51,7 @@ std = [
     "pallet-external-agents/std",
     "pallet-identity/std",
     "pallet-portfolio/std",
+    "pallet-settlement/std",
     "pallet-timestamp/std",
     "polymesh-primitives/std",
     "serde/std",
@@ -71,5 +73,6 @@ runtime-benchmarks = [
     "pallet-external-agents/runtime-benchmarks",
     "pallet-identity/runtime-benchmarks",
     "pallet-portfolio/runtime-benchmarks",
+    "pallet-settlement/runtime-benchmarks",
 ]
 try-runtime = ["frame-support/try-runtime"]

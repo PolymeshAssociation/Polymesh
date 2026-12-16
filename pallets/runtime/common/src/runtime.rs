@@ -457,9 +457,26 @@ macro_rules! misc_pallet_impls {
             }
         }
 
+        /// Relayer calls, which a subsidised user key pays for itself,
+        /// also when wrapped in `Revive::eth_substrate_call` by an Ethereum-key account.
+        pub struct RelayerCallFilter;
+
+        impl frame_support::traits::Contains<RuntimeCall> for RelayerCallFilter {
+            fn contains(call: &RuntimeCall) -> bool {
+                match call {
+                    RuntimeCall::Relayer(_) => true,
+                    RuntimeCall::Revive(pallet_revive::Call::eth_substrate_call { call, .. }) => {
+                        matches!(**call, RuntimeCall::Relayer(_))
+                    }
+                    _ => false,
+                }
+            }
+        }
+
         impl pallet_relayer::Config for Runtime {
             type WeightInfo = polymesh_weights::pallet_relayer::SubstrateWeight;
             type SubsidyCallFilter = SubsidyFilter;
+            type SelfPaidCallFilter = RelayerCallFilter;
         }
 
         impl polymesh_primitives::traits::AssetFnConfig for Runtime {
@@ -521,7 +538,18 @@ macro_rules! misc_pallet_impls {
             type DebugEnabled = frame_support::traits::ConstBool<false>;
             type GasScale = frame_support::traits::ConstU32<100>;
             type OnBurn = ();
-            type DispatchHook = pallet_precompiles::common::DispatchWithCallMetadata<Runtime>;
+            type DispatchHook =
+                pallet_precompiles::common::DispatchWithCallMetadata<Runtime, KeepFeePayerCalls>;
+        }
+
+        /// Calls dispatched through `pallet_revive` that keep the fee payer resolved by
+        /// `TxFeeHandler` instead of switching it to the signer.
+        pub struct KeepFeePayerCalls;
+
+        impl frame_support::traits::Contains<RuntimeCall> for KeepFeePayerCalls {
+            fn contains(call: &RuntimeCall) -> bool {
+                matches!(call, RuntimeCall::MultiSig(_))
+            }
         }
 
         impl pallet_compliance_manager::Config for Runtime {

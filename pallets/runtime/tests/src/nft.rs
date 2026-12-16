@@ -1339,6 +1339,57 @@ fn redeem_wrong_number_of_keys() {
 }
 
 #[test]
+fn redeem_nft_frozen_holder() {
+    ExtBuilder::default().build().execute_with(|| {
+        let alice: User = User::new(Sr25519Keyring::Alice);
+
+        let asset_id = create_nft_collection(
+            alice.clone(),
+            AssetType::NonFungible(NonFungibleType::Derivative),
+            Vec::new().into(),
+        );
+        mint_nft(
+            alice.clone(),
+            asset_id,
+            Vec::new(),
+            AssetHolderKind::DefaultPortfolio,
+        );
+
+        let alice_default_portfolio = PortfolioId::default_portfolio(alice.did);
+        assert_ok!(Asset::set_holder_frozen(
+            alice.origin(),
+            alice_default_portfolio.clone().into(),
+            asset_id,
+            true,
+        ));
+        assert_noop!(
+            NFT::redeem_nft(
+                alice.origin(),
+                asset_id,
+                NFTId(1),
+                AssetHolderKind::DefaultPortfolio,
+                None
+            ),
+            AssetError::InvalidTransferSenderIsFrozen
+        );
+
+        assert_ok!(Asset::set_holder_frozen(
+            alice.origin(),
+            alice_default_portfolio.into(),
+            asset_id,
+            false,
+        ));
+        assert_ok!(NFT::redeem_nft(
+            alice.origin(),
+            asset_id,
+            NFTId(1),
+            AssetHolderKind::DefaultPortfolio,
+            None
+        ));
+    });
+}
+
+#[test]
 fn redeem_locked_nft() {
     ExtBuilder::default().build().execute_with(|| {
         let bob: User = User::new(Sr25519Keyring::Bob);

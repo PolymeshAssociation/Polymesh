@@ -1399,6 +1399,9 @@ pub mod pallet {
         /// * `origin`: The secondary key of the sender.
         /// * `instruction_id`: The [`InstructionId`] that will be affirmed by the mediator.
         /// * `expiry`: An Optional value for defining when the affirmation will expire (None means it will always be valid).
+        ///
+        /// Note: a mediator can reaffirm to update the expiry, but this doesn't schedule the instruction again. Failed instructions
+        /// must be retried by calling `execute_manual_instruction`.
         #[pallet::weight(<T as Config>::WeightInfo::affirm_instruction_as_mediator())]
         #[pallet::call_index(21)]
         pub fn affirm_instruction_as_mediator(
@@ -2894,6 +2897,11 @@ impl<T: Config> Pallet<T> {
         Ok(())
     }
 
+    /// Returns `true` if venue filtering is enabled for `asset_id`.
+    pub fn venue_filtering_enabled(asset_id: &AssetId) -> bool {
+        VenueFiltering::<T>::get(asset_id)
+    }
+
     /// If `tickers` doesn't contain the given `asset_id` and venue_filtering is enabled, ensures that venue_id is in the allowed list
     fn ensure_venue_filtering(
         tickers: &mut BTreeSet<AssetId>,
@@ -3324,22 +3332,30 @@ impl<T: Config> Pallet<T> {
             caller_did,
             MediatorAffirmationStatus::Affirmed { expiry },
         );
-        // If the mediator is not reaffirming the instruction, the number of pending affirmation must be updated
+
+        // Reaffirming only updates the expiry
         if MediatorAffirmationStatus::Pending == mediator_affirmation_status {
-            InstructionAffirmsPending::<T>::mutate(instruction_id, |n| *n = n.saturating_sub(1));
-        }
-        // If all affirmations have been received, the instruction will be scheduled for the next block
-        let n_pending_affirmations = InstructionAffirmsPending::<T>::get(instruction_id);
-        if n_pending_affirmations == 0
-            && instruction.settlement_type == SettlementType::SettleOnAffirmation
-        {
-            let instruction_asset_count = Self::instruction_asset_count(&instruction_id);
-            let weight_limit = Self::execute_scheduled_instruction_weight_limit(
-                instruction_asset_count.fungible(),
-                instruction_asset_count.non_fungible(),
-                instruction_asset_count.off_chain(),
-            );
-            Self::maybe_schedule_instruction(n_pending_affirmations, instruction_id, weight_limit)?;
+            let n_pending_affirmations =
+                InstructionAffirmsPending::<T>::mutate(instruction_id, |n| {
+                    *n = n.saturating_sub(1);
+                    *n
+                });
+            // If all affirmations have been received, the instruction will be scheduled for the next block
+            if n_pending_affirmations == 0
+                && instruction.settlement_type == SettlementType::SettleOnAffirmation
+            {
+                let instruction_asset_count = Self::instruction_asset_count(&instruction_id);
+                let weight_limit = Self::execute_scheduled_instruction_weight_limit(
+                    instruction_asset_count.fungible(),
+                    instruction_asset_count.non_fungible(),
+                    instruction_asset_count.off_chain(),
+                );
+                Self::maybe_schedule_instruction(
+                    n_pending_affirmations,
+                    instruction_id,
+                    weight_limit,
+                )?;
+            }
         }
 
         Self::deposit_event(Event::MediatorAffirmationReceived(
