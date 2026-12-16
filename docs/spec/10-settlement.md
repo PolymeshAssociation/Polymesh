@@ -106,6 +106,8 @@ declared but never emitted). To back out, a party **rejects** the instruction.
 Per-instruction mediators (bounded `MaxInstructionMediators`) + per-asset mandatory mediators.
 `affirm_instruction_as_mediator(21)` (:1398 → :3256-3310) with optional **expiry** — expired
 mediator affirmations block execution (`MediatorAffirmationExpired`, checked :2126-2148).
+Reaffirming only updates the expiry: it never schedules the execution again, so a `Failed`
+instruction must be retried through `execute_manual_instruction`.
 `reject_instruction_as_mediator(23)` (:1416). Mediators count toward pending affirmations.
 
 ### Rejection
