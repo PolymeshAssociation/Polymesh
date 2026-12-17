@@ -8,6 +8,7 @@ edition = "2021"
 pallet-base = { workspace = true, default-features = false }
 pallet-permissions = { workspace = true, default-features = false }
 polymesh-primitives = { workspace = true, default-features = false }
+polymesh-signatures = { workspace = true, default-features = false, features = ["type_info", "sp-io"] }
 
 # Others
 log = "0.4.8"
@@ -51,6 +52,7 @@ std = [
     "pallet-permissions/std",
     "pallet-timestamp/std",
     "polymesh-primitives/std",
+    "polymesh-signatures/std",
     "serde/std",
     "serde_derive",
     "sp-api/std",

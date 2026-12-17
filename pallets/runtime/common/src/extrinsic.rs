@@ -13,7 +13,20 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-//! Extrinsic types that charge a per-signature-scheme verification weight.
+//! Extrinsic types that check signatures against the signing-key registry and charge a
+//! per-signature-scheme verification weight.
+//!
+//! # Signature check
+//!
+//! A signed extrinsic's signature is checked with
+//! [`polymesh_signatures::MultiSignature::verify_with`], with the signer's registered key
+//! (`pallet_identity::AccountSigningKeys`) as the key lookup:
+//! - a post-quantum or hybrid signature may leave its key out (it comes from the registry);
+//! - a classical signature is rejected for a post-quantum or hybrid account (marked id) and for
+//!   a classical account upgraded to a hybrid key (review finding H1).  This costs one storage
+//!   read per classical transaction, charged in the weight.
+//!
+//! # Weight
 //!
 //! `frame_system`'s `ExtrinsicBaseWeight` is one constant for every transaction and covers an
 //! sr25519 signature check. Post-quantum signatures cost more to verify, and the check runs again
@@ -22,6 +35,13 @@
 //! (as `extension_weight`), so it is counted in the block weight and charged as weight fee.
 //!
 //! The encoding, metadata and signed payload are unchanged: clients need no changes.
+
+use frame_support::traits::Get;
+use polymesh_signatures::DefaultPqVerifier;
+use sp_core::crypto::AccountId32;
+use sp_runtime::generic::ExtrinsicFormat;
+use sp_runtime::traits::Lookup as LookupT;
+use sp_runtime::transaction_validity::InvalidTransaction;
 
 use codec::{Decode, DecodeWithMemTracking, Encode};
 use core::fmt;
@@ -67,11 +87,6 @@ pub const fn verify_weight(scheme: SchemeId) -> Weight {
     Weight::from_parts(WEIGHT_REF_TIME_PER_MICROS * micros, 0)
 }
 
-/// Weight of a threshold signature beyond its member checks: decoding, checking the key set,
-/// hashing it into the account id and building the leaf message.  PLACEHOLDER.
-pub const THRESHOLD_OVERHEAD_WEIGHT: Weight =
-    Weight::from_parts(WEIGHT_REF_TIME_PER_MICROS * 10, 0);
-
 /// Extra verification weight of ML-DSA-65 above sr25519.
 pub const ML_DSA_65_EXTRA_VERIFY_WEIGHT: Weight = pq_extra_verify_weight(SchemeId::MlDsa65);
 
@@ -81,31 +96,31 @@ pub const fn pq_extra_verify_weight(scheme: SchemeId) -> Weight {
     verify_weight(scheme).saturating_sub(verify_weight(SchemeId::Sr25519))
 }
 
+/// All signature checks (one, or two for a hybrid signature, whose RFC 10073 message hashing
+/// is small next to them) minus the sr25519 check already in `ExtrinsicBaseWeight`.
 impl SignatureWeight for MultiSignature {
     fn extra_verify_weight(&self) -> Weight {
-        match self {
-            MultiSignature::Threshold(sig) => sig
-                .signature_schemes()
-                .fold(THRESHOLD_OVERHEAD_WEIGHT, |w, s| {
-                    w.saturating_add(verify_weight(s))
-                })
-                .saturating_sub(verify_weight(SchemeId::Sr25519)),
-            single => single
-                .signature_schemes()
-                .into_iter()
-                .fold(Weight::zero(), |w, s| {
-                    w.saturating_add(pq_extra_verify_weight(s))
-                }),
-        }
+        self.signature_schemes()
+            .into_iter()
+            .fold(Weight::zero(), |w, s| w.saturating_add(verify_weight(s)))
+            .saturating_sub(verify_weight(SchemeId::Sr25519))
     }
 }
 
-/// Extra verification weight of an unchecked extrinsic's signature (zero if not signed).
-fn preamble_extra_weight<Address, Signature: SignatureWeight, Extension>(
+/// Extra weight of an unchecked extrinsic's signature check (zero if not signed): the
+/// scheme's extra verification weight plus one read of the signer's registered key.
+fn preamble_extra_weight<
+    Config: frame_system::Config,
+    Address,
+    Signature: SignatureWeight,
+    Extension,
+>(
     preamble: &Preamble<Address, Signature, Extension>,
 ) -> Weight {
     match preamble {
-        Preamble::Signed(_, signature, _) => signature.extra_verify_weight(),
+        Preamble::Signed(_, signature, _) => signature
+            .extra_verify_weight()
+            .saturating_add(Config::DbWeight::get().reads(1)),
         Preamble::Bare(_) | Preamble::General(_, _) => Weight::zero(),
     }
 }
@@ -192,11 +207,65 @@ impl<Address: TypeInfo, Signature: TypeInfo, E: EthExtra> ExtrinsicCall
     }
 }
 
-impl<Address, Signature, E, Lookup> Checkable<Lookup> for UncheckedExtrinsic<Address, Signature, E>
+type CheckedOf<E> =
+    CheckedExtrinsic<AccountId32, CallOf<<E as EthExtra>::Config>, <E as EthExtra>::Extension>;
+
+/// Check a signed extrinsic like `generic::UncheckedExtrinsic::check`, but verify the signature
+/// with the signer's registered key (see the module docs).
+fn check_signed<Address, E, Lookup>(
+    uxt: GenericUxt<Address, MultiSignature, E>,
+    lookup: &Lookup,
+) -> Result<CheckedOf<E>, TransactionValidityError>
 where
     E: EthExtra,
-    Signature: SignatureWeight,
-    ReviveUncheckedExtrinsic<Address, Signature, E>: Checkable<
+    E::Config: pallet_identity::Config<AccountId = AccountId32>,
+    Lookup: LookupT<Source = Address, Target = AccountId32>,
+    CallOf<E::Config>: Encode,
+    E::Extension: TransactionExtension<CallOf<E::Config>>,
+{
+    let generic::UncheckedExtrinsic {
+        preamble,
+        function,
+        encoded_call,
+    } = uxt;
+    let Preamble::Signed(address, signature, tx_ext) = preamble else {
+        return Err(InvalidTransaction::BadProof.into());
+    };
+    let signed = lookup.lookup(address)?;
+    // The signed payload, as `generic::SignedPayload` encodes it: the call (its original bytes
+    // if decoded), the extension and its implicit data, hashed if longer than 256 bytes.
+    let implicit = tx_ext.implicit()?;
+    let mut payload = encoded_call.unwrap_or_else(|| function.encode());
+    tx_ext.encode_to(&mut payload);
+    implicit.encode_to(&mut payload);
+    let keys = |who: &AccountId32| pallet_identity::AccountSigningKeys::<E::Config>::get(who);
+    let valid = if payload.len() > 256 {
+        signature.verify_with(
+            &sp_io::hashing::blake2_256(&payload)[..],
+            &signed,
+            keys,
+            &DefaultPqVerifier,
+        )
+    } else {
+        signature.verify_with(&payload[..], &signed, keys, &DefaultPqVerifier)
+    };
+    if !valid {
+        return Err(InvalidTransaction::BadProof.into());
+    }
+    Ok(CheckedExtrinsic {
+        format: ExtrinsicFormat::Signed(signed, tx_ext),
+        function,
+    })
+}
+
+impl<Address, E, Lookup> Checkable<Lookup> for UncheckedExtrinsic<Address, MultiSignature, E>
+where
+    E: EthExtra,
+    E::Config: pallet_identity::Config<AccountId = AccountId32>,
+    Lookup: LookupT<Source = Address, Target = AccountId32>,
+    CallOf<E::Config>: Encode,
+    E::Extension: TransactionExtension<CallOf<E::Config>>,
+    ReviveUncheckedExtrinsic<Address, MultiSignature, E>: Checkable<
         Lookup,
         Checked = CheckedExtrinsic<AccountIdOf<E::Config>, CallOf<E::Config>, E::Extension>,
     >,
@@ -206,8 +275,13 @@ where
 
     fn check(self, lookup: &Lookup) -> Result<Self::Checked, TransactionValidityError> {
         // Read the scheme before `check` consumes the signature.
-        let extra_weight = preamble_extra_weight(&self.inner().preamble);
-        let inner = self.0.check(lookup)?;
+        let extra_weight = preamble_extra_weight::<E::Config, _, _, _>(&self.inner().preamble);
+        let inner = if matches!(self.inner().preamble, Preamble::Signed(..)) {
+            // Signed extrinsics never take `pallet_revive`'s `eth_transact` path.
+            check_signed::<Address, E, Lookup>(self.0 .0, lookup)?
+        } else {
+            self.0.check(lookup)?
+        };
         Ok(WeightedCheckedExtrinsic {
             inner,
             extra_weight,
@@ -219,7 +293,7 @@ where
         self,
         lookup: &Lookup,
     ) -> Result<Self::Checked, TransactionValidityError> {
-        let extra_weight = preamble_extra_weight(&self.inner().preamble);
+        let extra_weight = preamble_extra_weight::<E::Config, _, _, _>(&self.inner().preamble);
         let inner = self
             .0
             .unchecked_into_checked_i_know_what_i_am_doing(lookup)?;
@@ -239,7 +313,9 @@ impl<Address, Signature: SignatureWeight, E: EthExtra> GetDispatchInfo
         let mut info = self.0.get_dispatch_info();
         info.extension_weight = info
             .extension_weight
-            .saturating_add(preamble_extra_weight(&self.inner().preamble));
+            .saturating_add(preamble_extra_weight::<E::Config, _, _, _>(
+                &self.inner().preamble,
+            ));
         info
     }
 }

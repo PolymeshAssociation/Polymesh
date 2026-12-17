@@ -23,6 +23,7 @@ pub mod extrinsic;
 pub mod fee_details;
 pub mod impls;
 pub mod migration;
+pub mod off_chain_signature;
 pub mod runtime;
 #[cfg(feature = "runtime-benchmarks")]
 pub mod signature_benchmarking;

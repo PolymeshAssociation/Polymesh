@@ -1,5 +1,10 @@
 # k-of-n Threshold Signatures for PQ and Hybrid Accounts — Design (DRAFT)
 
+> **Superseded (2026-12-17).** k-of-n threshold keys were dropped after the 2026-12-15 review:
+> the POC supports only a 2-of-2 hybrid (one classical + one post-quantum key, RFC 10073
+> message construction), and shared control stays with `pallet-multisig`. See
+> [pqc-poc-review-plan.md](pqc-poc-review-plan.md) (decision D1). Kept for the record.
+
 Status: design only, not implemented. Part of the PQ user signing keys plan
 ([pqc-user-signing-keys.md](pqc-user-signing-keys.md), §4.3). The types live in the
 `polymesh-signatures` crate (polymesh-api repo, branch `pqc-multisignature-poc`).

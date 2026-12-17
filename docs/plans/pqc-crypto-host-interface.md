@@ -47,18 +47,20 @@ pub trait PolymeshCrypto {
     /// choosing the native or WASM path.
     fn is_supported(alg: u32) -> bool;
 
-    /// Verify one signature. Returns a `VerifyStatus` as u32:
+    /// Verify one signature made with FIPS 204/206 context `ctx` (at most 255 bytes).
+    /// Returns a `VerifyStatus` as u32:
     ///   0 = Invalid, 1 = Valid, 2 = Unsupported (node lacks `alg`).
     /// No allocation on the return path.
     fn verify(
         alg: u32,
         public: PassFatPointerAndRead<&[u8]>,
         msg: PassFatPointerAndRead<&[u8]>,
+        ctx: PassFatPointerAndRead<&[u8]>,
         sig: PassFatPointerAndRead<&[u8]>,
     ) -> u32;
 
-    /// Verify many signatures of one algorithm, e.g. a block's worth or a k-of-n set.
-    /// `items` is SCALE `Vec<(Vec<u8> pk, Vec<u8> msg, Vec<u8> sig)>`. Returns
+    /// Verify many signatures of one algorithm, e.g. a block's worth.
+    /// `items` is SCALE `Vec<BatchItem { public, message, ctx, signature }>`. Returns
     /// `None` if `alg` is unsupported, else one bit per item (1 = valid).
     fn verify_batch(
         alg: u32,
@@ -75,24 +77,29 @@ pub trait PolymeshCrypto {
 ```
 
 Rules:
-- **Algorithm IDs are frozen.** Each `alg` value names one exact algorithm, parameter set,
-  encoding and mode, forever. A change (e.g. FN-DSA's final FIPS 206 encoding differing from the
-  draft) gets a new ID; the old one keeps its meaning.
-- **Signature IDs reuse the `MultiSignature` codec indices / `PqScheme` tags** (0 Ed25519,
-  1 Sr25519, 2 ECDSA secp256k1, 200 ML-DSA-65, 201 ML-DSA-87, 202 FN-DSA-512, 203 SLH-DSA-SHA2-128s
-  (reserved), ...), so one
-  table serves the codec, account IDs and the host. IDs for curves that are not `MultiSignature`
-  variants (e.g. ECDSA P-384 as a k-of-n leaf) are taken from the same table.
+- **Algorithm IDs are versioned and frozen.** Each `alg` value is `(algorithm << 8) | version`
+  and names one exact algorithm, parameter set, encoding and verification rule, forever:
+  ML-DSA-65 v1 `0x0101`, ML-DSA-87 v1 `0x0201`, FN-DSA-512 v1 `0x0301` (`HostAlg` in
+  `polymesh-crypto-host`). A breaking change to verification (e.g. FN-DSA's final FIPS 206
+  encoding differing from the draft) is a version bump, a new ID; the old one keeps its meaning.
+- **Host IDs are not the `MultiSignature` codec indices** (review decision D15/D18). The codec
+  index (`SchemeId`: 200 ML-DSA-65, ...) names a signature variant on the wire; the runtime maps
+  it to the current host ID (`HostAlg::for_scheme`). So a verification change needs no codec
+  change, and the codec can't accidentally select a host algorithm.
 - **Op IDs** for `call` live in a separate range (proposed `0x1_0000` and up), each defined by a
   spec line in the crate (input layout, output layout, failure behaviour).
-- **Mode is part of the ID.** For ML-DSA and SLH-DSA: FIPS "pure" signing with an empty context
-  string, unless an ID says otherwise. A future pre-hash or context variant is a new ID.
+- **Mode is part of the ID; the context is an argument.** ML-DSA and FN-DSA IDs are FIPS "pure"
+  mode. The FIPS context string is passed in (`ctx`): empty for single-key transaction
+  signatures, the RFC 10073 label for a hybrid signature's PQ half. A pre-hash variant is a new
+  ID.
 - **Status values other than 0 and 1 mean "use WASM".** A newer node that adds statuses can never
   make an older runtime accept or reject something it should not.
 - **Native code must never panic or trap.** Malformed lengths and encodings return `Invalid` (as
   the WASM code would). The host wrapper also catches unwinding, like `native-crypto` does today.
-- **Input limits:** the host checks lengths against the algorithm's fixed sizes and a maximum
-  message length before doing any work.
+- **Input limits:** the host checks key and signature lengths against the algorithm's fixed
+  sizes and the context length (at most 255) before doing any work. **No message-length cap on
+  the host:** the runtime decides what it passes (transaction payloads over 256 bytes are
+  hashed before signing). Review decision D14.
 
 ## 4. Runtime side: dispatch with fallback
 
@@ -103,11 +110,12 @@ supplies a verifier that tries the host first:
 pub struct HostOrWasmVerifier;
 
 impl PqVerifier for HostOrWasmVerifier {
-    fn verify(&self, alg: SchemeId, public: &[u8], msg: &[u8], sig: &[u8]) -> bool {
-        match polymesh_crypto::verify(alg.into(), public, msg, sig) {
+    fn verify(&self, scheme: SchemeId, public: &[u8], msg: &[u8], ctx: &[u8], sig: &[u8]) -> bool {
+        let Some(alg) = HostAlg::for_scheme(scheme) else { return false };
+        match polymesh_crypto::verify(alg.id(), public, msg, ctx, sig) {
             0 => false,
             1 => true,
-            _ => wasm::verify(alg, public, msg, sig), // same code as off-chain clients
+            _ => wasm::verify(scheme, public, msg, ctx, sig), // same code as off-chain clients
         }
     }
 }
@@ -163,7 +171,7 @@ Weight must be the same on every node, so it cannot depend on whether a node has
   - The extra per scheme comes from benchmarking the verify function alone (per scheme, on this
     section's fallback path), not a weight function per call. The POC's `verify_weight(scheme)`
     holds placeholders taken from the research doc's M3 Max figures, rounded up (sr25519 35 µs,
-    ML-DSA-65 90, ML-DSA-87 150, FN-DSA-512 25; threshold: 10 µs overhead plus each member).
+    ML-DSA-65 90, ML-DSA-87 150, FN-DSA-512 25; a hybrid signature: both halves).
     The benchmarks that will replace them are `pallet_signatures` in the develop runtime
     (`pallets/runtime/common/src/signature_benchmarking.rs`).
 - **On-chain (non-transaction) signatures** (add key with authorization, relayer, settlement and
@@ -203,8 +211,11 @@ which this design aims to avoid; `#[runtime_interface]` versioning supports it i
 
 ## 8. Relation to the worker
 
+- **The worker protocol is Polymesh-only** (review decision D17): upstream support uses new
+  host functions instead (per-algorithm, `#[version(n)]`, with a "runtime verify only" build
+  feature while nodes upgrade).
 - **v8.x: the worker carries signature verification.** A new worker protocol, "crypto", whose
-  request mirrors `PolymeshCrypto` exactly: `Verify { alg, public, msg, sig }`,
+  request mirrors `PolymeshCrypto` exactly: `Verify { alg, public, msg, ctx, sig }`,
   `VerifyBatch { alg, items }` and `Call { op, input }`, with the same algorithm IDs and the same
   status values (Unsupported → fall back).
   - Backends: Native (compiled into the node, so only on upgraded nodes), PolkaVM, Wasmtime,
@@ -231,7 +242,13 @@ Unmeasured: the worker's per-request overhead for a ~100 µs verification, and w
 module beats the runtime's own WASM for these algorithms. Both need benchmarking before v8.x
 weights are set.
 
-## 8a. POC status (2026-12-11)
+## 8a. POC status (2026-12-17)
+
+Changes after the 2026-12-15 review (`pqc-poc-review-plan.md`): versioned host IDs separate from
+the codec index, a `ctx` argument (in `verify` and in each `BatchItem`), no native
+message-length cap, and in the "crypto" protocol a request limit (`MAX_REQUEST_SIZE`, just under
+the 4 MiB scratch area; larger requests are refused, not trapped) with a 32 MiB heap.  The
+committed PolkaVM/WASM module blobs must be rebuilt for these changes.
 
 - `crypto-host/` (`polymesh-crypto-host`): algorithm ids, `VerifyStatus`, the shared
   implementation (`verify`, `verify_batch`, `call`; no `call` ops yet) and the `PolymeshCrypto`

@@ -21,8 +21,8 @@
 //! signed as their 32-byte blake2 hash).
 //!
 //! The results set [`crate::extrinsic::verify_weight`] (sr25519 is the baseline already in
-//! `ExtrinsicBaseWeight`) and [`crate::extrinsic::THRESHOLD_OVERHEAD_WEIGHT`] (a threshold
-//! benchmark minus its member signatures).
+//! `ExtrinsicBaseWeight`).  The hybrid benchmarks check that a hybrid signature costs about its
+//! two halves (the RFC 10073 message hashing is small).
 
 use alloc::{sync::Arc, vec, vec::Vec};
 use codec::{Decode, Encode};
@@ -32,8 +32,7 @@ use pallet_identity::benchmarking::UserBuilder;
 use pallet_identity::Config;
 use polymesh_primitives::crypto::native_schnorrkel;
 use polymesh_signatures::{
-    fn_dsa512, ml_dsa65, ml_dsa87, LeafPublicKey, LeafSignature, LeafSigner, MultiSignature,
-    ThresholdPair,
+    fn_dsa512, ml_dsa65, ml_dsa87, EcPublicKey, EcSignature, EcSigner, HybridPair, MultiSignature,
 };
 use sp_core::crypto::{AccountId32, Pair as _};
 use sp_core::sr25519;
@@ -70,13 +69,13 @@ impl Sr25519Signer {
     }
 }
 
-impl LeafSigner for Sr25519Signer {
-    fn leaf_public(&self) -> LeafPublicKey {
-        self.public.into()
+impl EcSigner for Sr25519Signer {
+    fn ec_public(&self) -> EcPublicKey {
+        EcPublicKey::Sr25519(self.public)
     }
 
-    fn sign_leaf(&self, message: &[u8]) -> LeafSignature {
-        self.sign(message).into()
+    fn ec_sign(&self, message: &[u8]) -> EcSignature {
+        EcSignature::Sr25519(self.sign(message))
     }
 }
 
@@ -145,17 +144,13 @@ mod benchmarks {
         }
     }
 
-    /// The hybrid 2-of-2 threshold key: sr25519 + FN-DSA-512.
+    /// A hybrid key: sr25519 + ML-DSA-65, key included.
     #[benchmark]
-    fn verify_threshold_sr25519_fn_dsa512() {
-        let pair = ThresholdPair::new(
-            2,
-            vec![
-                Arc::new(Sr25519Signer::new::<T>("threshold")),
-                Arc::new(fn_dsa512::Pair::from_seed(&seed(51))),
-            ],
-        )
-        .expect("well-formed key");
+    fn verify_hybrid_sr25519_ml_dsa65() {
+        let pair = HybridPair::new(
+            Arc::new(Sr25519Signer::new::<T>("hybrid65")),
+            Arc::new(ml_dsa65::Pair::from_seed(&seed(65))),
+        );
         let msg = message();
         let sig = MultiSignature::from(pair.sign(&msg, true));
         let who = pair.account_id();
@@ -166,19 +161,13 @@ mod benchmarks {
         }
     }
 
-    /// The most expensive threshold signature: 4-of-4 ML-DSA-87, key set included.
+    /// The most expensive hybrid signature: sr25519 + ML-DSA-87, key included.
     #[benchmark]
-    fn verify_threshold_max_ml_dsa87() {
-        let pair = ThresholdPair::new(
-            polymesh_signatures::threshold::MAX_MEMBERS as u8,
-            (0..polymesh_signatures::threshold::MAX_MEMBERS as u8)
-                .map(|i| {
-                    Arc::new(ml_dsa87::Pair::from_seed(&seed(100 + i)))
-                        as Arc<dyn LeafSigner + Send + Sync>
-                })
-                .collect(),
-        )
-        .expect("well-formed key");
+    fn verify_hybrid_sr25519_ml_dsa87() {
+        let pair = HybridPair::new(
+            Arc::new(Sr25519Signer::new::<T>("hybrid87")),
+            Arc::new(ml_dsa87::Pair::from_seed(&seed(87))),
+        );
         let msg = message();
         let sig = MultiSignature::from(pair.sign(&msg, true));
         let who = pair.account_id();

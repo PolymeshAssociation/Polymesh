@@ -508,6 +508,12 @@ External **[src]**. Fetched by a research agent via page summaries, so re-check 
 
 ## 11. Proof of concept (updated 2026-12-10)
 
+> **2026-12-17:** the POC was updated after the 2026-12-15 review. Threshold keys were replaced
+> by 2-of-2 hybrid keys, PQ account ids carry a marker, and there is an on-chain key registry
+> with in-place upgrade of classical accounts. The table below predates that. See
+> [pqc-poc-review-plan.md](pqc-poc-review-plan.md) ("Implementation status") for the current
+> state.
+
 | Repo | Branch | Base | Content |
 |---|---|---|---|
 | `polymesh-api` | `pqc-multisignature-poc` | `main` | new crate `crates/polymesh-signatures`: `MultiSignature` / `MultiPublicKey` (classical 0-3, `MlDsa65` 200, `MlDsa87` 201, `FnDsa512` 202, each with optional key, and k-of-n `Threshold` 250), modules `ml_dsa65`/`ml_dsa87` (`libcrux-ml-dsa`, differential tests against RustCrypto `ml-dsa`), `fn_dsa512` (`fn-dsa` 0.4) and `threshold`, `PqScheme`, `SchemeId`, `pq_account_id`, `PublicKeyLookup`, byte-level `PqVerifier`; client `KeypairSigner`s for each scheme and `ThresholdPair`; client re-exports it (its own copy removed); codegen maps `polymesh_signatures::{MultiSignature, MultiPublicKey}` |

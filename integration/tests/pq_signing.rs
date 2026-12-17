@@ -3,13 +3,20 @@
 //! Needs a node built from Polymesh branch `pqc-multisignature-poc`, whose runtime `Signature`
 //! is `polymesh_signatures::MultiSignature` (polymesh-api branch `pqc-multisignature-poc`).
 //! Older nodes reject these transactions: they cannot decode the post-quantum
-//! `MultiSignature` variants (codec index 200+).
+//! `MultiSignature` variants (codec index 200+).  Needs `polymesh-api`'s `experimental_pqc`
+//! feature.
 #[cfg(feature = "current_release")]
 mod pq_signing_tests {
     use anyhow::Result;
 
     use integration::*;
-    use polymesh_api::client::{AccountId, MultiSignature, Signer};
+    use std::sync::Arc;
+
+    use polymesh_api::client::signatures::{ml_dsa65, HybridPair};
+    use polymesh_api::client::{
+        AccountId, KeypairSigner, MultiPublicKey, MultiSignature, Signer, UpgradedHybridPair,
+    };
+    use sp_core::Pair as _;
     use polymesh_api::types::polymesh_primitives::{
         authorization::AuthorizationData,
         secondary_key::{KeyRecord, Signatory},
@@ -246,6 +253,80 @@ mod pq_signing_tests {
             .await?
             .ok()
             .await?;
+        users.clear();
+        Ok(())
+    }
+
+    /// A classical (sr25519) account upgrades in place to a hybrid key (its own sr25519 key +
+    /// ML-DSA-65): it keeps its account id and identity, signs with the hybrid key afterwards
+    /// (the chain takes the key from its registry), and the chain rejects its classical
+    /// signatures from then on.
+    #[tokio::test]
+    #[test_log::test]
+    async fn classical_account_upgrades_to_hybrid_in_place() -> Result<()> {
+        let mut tester = PolymeshTester::new().await?;
+        let mut user = tester.user("PqUpgrade").await?;
+        let mut users = tester.users(&["PqUpgradePeer"]).await?;
+        let peer = &users[0];
+        let did = user.did.expect("did");
+
+        // The same sr25519 key the tester derived for the user.
+        let ec = sp_core::sr25519::Pair::from_string(
+            &format!("//{}_PqUpgrade", tester.get_seed()),
+            None,
+        )?;
+        let pq = ml_dsa65::Pair::from_string(
+            &format!("//{}_PqUpgradePq", tester.get_seed()),
+            None,
+        )?;
+        let pair = HybridPair::new(Arc::new(ec), Arc::new(pq));
+        assert_eq!(pair.upgraded_account_id(), user.account());
+
+        // 1. Register the hybrid key: signed by the classical key, with a PQ proof.
+        tester
+            .api
+            .call()
+            .identity()
+            .register_signing_key(
+                MultiPublicKey::from(pair.key().clone()),
+                Some(pair.upgrade_proof()),
+            )?
+            .submit_and_watch(&mut user)
+            .await?
+            .ok()
+            .await?;
+
+        // 2. Classical signatures are rejected now.
+        let res = tester
+            .api
+            .call()
+            .balances()
+            .transfer_with_memo(peer.account().into(), ONE_POLYX, None)?
+            .submit_and_watch(&mut user)
+            .await;
+        assert!(res.is_err(), "classical signature after upgrade must be rejected");
+
+        // 3. The hybrid key signs for the same account and identity.
+        let upgraded = UpgradedHybridPair(pair);
+        assert!(matches!(
+            KeypairSigner::sign(&upgraded, b"m"),
+            MultiSignature::Hybrid(_)
+        ));
+        let mut hybrid = AccountSigner::new(upgraded);
+        assert_eq!(hybrid.account(), user.account());
+        tester
+            .api
+            .call()
+            .balances()
+            .transfer_with_memo(peer.account().into(), ONE_POLYX, None)?
+            .submit_and_watch(&mut hybrid)
+            .await?
+            .ok()
+            .await?;
+        assert_eq!(
+            tester.key_records(user.account()).await?,
+            Some(KeyRecord::PrimaryKey(did))
+        );
         users.clear();
         Ok(())
     }

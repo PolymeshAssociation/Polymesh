@@ -85,6 +85,7 @@ pub mod benchmarking;
 mod auth;
 mod claims;
 mod keys;
+mod signing_keys;
 
 pub mod types;
 pub use types::{
@@ -366,6 +367,12 @@ pub mod pallet {
         ///
         /// (DID, id, Type)
         CustomClaimTypeAdded(IdentityId, CustomClaimTypeId, Vec<u8>),
+
+        /// A post-quantum signing key was registered for an account.  From now on the chain
+        /// rejects classical signatures for it.  Experimental (PQC proof of concept).
+        ///
+        /// (account, the key's scheme)
+        SigningKeyRegistered(T::AccountId, polymesh_signatures::PqScheme),
     }
 
     const STORAGE_VERSION: StorageVersion = StorageVersion::new(8);
@@ -498,6 +505,23 @@ pub mod pallet {
     /// Controls the authorization id.
     #[pallet::storage]
     pub type CurrentAuthId<T: Config> = StorageValue<_, u64, ValueQuery>;
+
+    /// Account -> its registered post-quantum (or hybrid) signing key.
+    ///
+    /// - For a post-quantum or hybrid account (marked id): the key, so signatures may leave
+    ///   it out.
+    /// - For a classical account upgraded in place: its hybrid key.  Classical signatures for
+    ///   the account are rejected from then on.
+    ///
+    /// Experimental (PQC proof of concept).
+    #[pallet::storage]
+    pub type AccountSigningKeys<T: Config> = StorageMap<
+        _,
+        Blake2_128Concat,
+        T::AccountId,
+        polymesh_signatures::MultiPublicKey,
+        OptionQuery,
+    >;
 
     /// GenesisConfig for the identity pallet.
     #[pallet::genesis_config]
@@ -900,6 +924,31 @@ pub mod pallet {
             Self::register_did_without_cdd(caller, vec![], Some(ProtocolOp::IdentityRegisterDid))?;
             Ok(())
         }
+
+        /// Registers a post-quantum signing key for the caller's account.  Experimental (PQC
+        /// proof of concept).
+        ///
+        /// - A post-quantum or hybrid account (marked id): `key` must be the account's own key
+        ///   (it hashes to the id).  `proof` is not needed.  Signatures may then leave the key
+        ///   out.
+        /// - A classical account (in-place upgrade): `key` must be a hybrid key whose classical
+        ///   half is the account's own key, and `proof` a proof of possession of its
+        ///   post-quantum half (see `HybridKey::verify_upgrade_proof`).  The transaction's own
+        ///   signature is the classical key's consent.  From then on the chain rejects
+        ///   classical signatures for the account (one-way).  A registered account may replace
+        ///   its key the same way, signing with the registered hybrid key.
+        ///
+        /// Charges the `IdentityRegisterSigningKey` protocol fee.
+        #[pallet::weight(Pallet::<T>::register_signing_key_weight())]
+        #[pallet::call_index(26)]
+        pub fn register_signing_key(
+            origin: OriginFor<T>,
+            key: polymesh_signatures::MultiPublicKey,
+            proof: Option<polymesh_signatures::PqSignature>,
+        ) -> DispatchResult {
+            let caller = ensure_signed(origin)?;
+            Self::base_register_signing_key(caller, key, proof)
+        }
     }
 
     #[pallet::error]
@@ -978,6 +1027,19 @@ pub mod pallet {
         UnauthorizedCallerMissingPermissions,
         /// No did was found for the account key.
         IdentityNotFoundForAccountPortfolio,
+        /// The key is not a post-quantum or hybrid key.
+        NotPostQuantumKey,
+        /// The key is not the caller's: it doesn't hash to the caller's post-quantum account id,
+        /// or its classical half is not the caller's classical key.
+        SigningKeyNotForAccount,
+        /// A classical account can only be upgraded to a hybrid key.
+        UpgradeRequiresHybridKey,
+        /// Missing or invalid proof of possession of the post-quantum key.
+        InvalidSigningKeyProof,
+        /// The post-quantum key belongs to a family of keys anyone can sign for.
+        DegenerateSigningKey,
+        /// Ethereum-style accounts can't be upgraded yet.
+        UnsupportedUpgradeKey,
     }
 }
 

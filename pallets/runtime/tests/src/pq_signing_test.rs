@@ -1,28 +1,29 @@
 //! PQC POC: transactions signed with post-quantum keys (ML-DSA-65, ML-DSA-87, FN-DSA-512) and
-//! k-of-n threshold keys.
-//!
-//! Only transaction signing is covered.  On-chain signatures (off-chain authorizations,
-//! receipts, ...) keep their current types until a later, non-breaking change.
+//! 2-of-2 hybrid keys (classical + post-quantum), the signing-key registry, and the in-place
+//! upgrade of classical accounts.
 //!
 //! The runtime's `Signature` is `polymesh_signatures::MultiSignature` (from polymesh-api), which
-//! adds `MlDsa65`, `MlDsa87`, `FnDsa512` (codec indices 200-202) and `Threshold` (250).  The public key may be left out of the signature, but
-//! there is no on-chain key registry yet, so such transactions are rejected.
+//! adds `MlDsa65`, `MlDsa87`, `FnDsa512` (codec indices 200-202) and `Hybrid` (210).  The public
+//! key may be left out of the signature once it is registered
+//! (`pallet_identity::AccountSigningKeys`).  Off-chain signatures (authorizations, receipts,
+//! ...) stay classical, and are rejected for post-quantum and upgraded accounts.
 
 use codec::Encode;
+use frame_support::assert_noop;
 use frame_support::assert_ok;
 use frame_support::dispatch::GetDispatchInfo;
 use frame_support::traits::Currency;
 use polymesh_runtime_common::extrinsic::{
-    pq_extra_verify_weight, verify_weight, ML_DSA_65_EXTRA_VERIFY_WEIGHT, THRESHOLD_OVERHEAD_WEIGHT,
+    pq_extra_verify_weight, verify_weight, ML_DSA_65_EXTRA_VERIFY_WEIGHT,
 };
+use polymesh_runtime_common::off_chain_signature::OffChainSignature;
 use polymesh_signatures::{
-    fn_dsa512, ml_dsa65, ml_dsa87, LeafSignature, LeafSigner, MultiPublicKey, SchemeId,
-    ThresholdPair,
+    fn_dsa512, ml_dsa65, ml_dsa87, HybridPair, MultiPublicKey, PqScheme, PqSigner, SchemeId,
 };
 use sp_core::Pair;
 use sp_keyring::Sr25519Keyring;
 use sp_runtime::generic;
-use sp_runtime::traits::{Checkable, IdentifyAccount};
+use sp_runtime::traits::{Checkable, IdentifyAccount, Verify};
 use sp_runtime::transaction_validity::{InvalidTransaction, TransactionValidityError};
 use sp_runtime::Weight;
 use std::sync::Arc;
@@ -34,7 +35,7 @@ use polymesh_primitives::{AccountId, AuthorizationData, IdentityId, Permissions,
 use super::ext_builder::ExtBuilder;
 use super::storage::{
     get_last_auth_id, make_account_with_balance, signed_extra, Address, Executive, RuntimeCall,
-    TestStorage, UncheckedExtrinsic, User,
+    RuntimeOrigin, TestStorage, UncheckedExtrinsic, User,
 };
 
 type Balances = pallet_balances::Pallet<TestStorage>;
@@ -42,6 +43,17 @@ type Identity = pallet_identity::Pallet<TestStorage>;
 type System = frame_system::Pallet<TestStorage>;
 
 const FUNDS: u128 = 1_000_000_000_000;
+
+/// The registry read every signed extrinsic's check pays for.
+fn registry_read() -> Weight {
+    <TestStorage as frame_system::Config>::DbWeight::get().reads(1)
+}
+
+fn bad_proof() -> sp_runtime::ApplyExtrinsicResult {
+    Err(TransactionValidityError::Invalid(
+        InvalidTransaction::BadProof,
+    ))
+}
 
 fn pq_pair(seed: u8) -> ml_dsa65::Pair {
     ml_dsa65::Pair::from_seed(&[seed; 32])
@@ -290,20 +302,39 @@ fn pq_vs_sr25519_size_and_fee() {
         });
 }
 
-/// Without an on-chain key registry, a signature that leaves out its public key can't be
-/// verified, so the transaction is rejected.
+/// A signature that leaves out its public key is rejected until the key is registered, then
+/// accepted (the key comes from the registry).
 #[test]
-fn pq_signature_without_key_is_bad_proof_without_registry() {
+fn pq_signature_without_key_needs_registered_key() {
     ExtBuilder::default().monied(true).build().execute_with(|| {
         let pq = pq_pair(1);
         pq_identity(&pq);
+        let acc = pq_account(&pq);
 
         let xt = pq_signed_xt_with(&pq, remark(), false, false);
+        assert_eq!(Executive::apply_extrinsic(xt), bad_proof());
+
+        // Register its own key (a post-quantum account: no proof needed).
+        assert_ok!(Identity::register_signing_key(
+            RuntimeOrigin::signed(acc.clone()),
+            MultiPublicKey::from(pq.public()),
+            None
+        ));
         assert_eq!(
-            Executive::apply_extrinsic(xt),
-            Err(TransactionValidityError::Invalid(
-                InvalidTransaction::BadProof
-            ))
+            Identity::signing_key(&acc),
+            Some(MultiPublicKey::from(pq.public()))
+        );
+        let xt = pq_signed_xt_with(&pq, remark(), false, false);
+        assert_ok!(Executive::apply_extrinsic(xt).expect("valid transaction"));
+
+        // Another key can't be registered for the account.
+        assert_noop!(
+            Identity::register_signing_key(
+                RuntimeOrigin::signed(acc),
+                MultiPublicKey::from(pq_pair(2).public()),
+                None
+            ),
+            pallet_identity::Error::<TestStorage>::SigningKeyNotForAccount
         );
     });
 }
@@ -335,8 +366,11 @@ fn pq_signature_extra_verify_weight_is_charged() {
             .clone()
             .check(&ctx)
             .expect("valid ML-DSA-65 signature");
-        assert_eq!(sr_checked.extra_weight, Default::default());
-        assert_eq!(pq_checked.extra_weight, ML_DSA_65_EXTRA_VERIFY_WEIGHT);
+        assert_eq!(sr_checked.extra_weight, registry_read());
+        assert_eq!(
+            pq_checked.extra_weight,
+            ML_DSA_65_EXTRA_VERIFY_WEIGHT + registry_read()
+        );
         assert_eq!(sr_checked.get_dispatch_info(), sr_info);
         assert_eq!(pq_checked.get_dispatch_info(), pq_info);
 
@@ -393,7 +427,10 @@ fn ml_dsa87_and_fn_dsa512_signed_extrinsics_are_applied() {
                 Some(KeyRecord::PrimaryKey(did))
             );
             let xt = signed_xt_by(acc.clone(), remark(), &sign);
-            assert_eq!(extra_weight(&xt), pq_extra_verify_weight(scheme));
+            assert_eq!(
+                extra_weight(&xt),
+                pq_extra_verify_weight(scheme) + registry_read()
+            );
             assert_ok!(Executive::apply_extrinsic(xt).expect("valid transaction"));
             assert_eq!(System::account_nonce(&acc), 1);
 
@@ -403,34 +440,27 @@ fn ml_dsa87_and_fn_dsa512_signed_extrinsics_are_applied() {
                 msg[0] ^= 1;
                 sign(&msg)
             });
-            assert_eq!(
-                Executive::apply_extrinsic(tampered),
-                Err(TransactionValidityError::Invalid(
-                    InvalidTransaction::BadProof
-                ))
-            );
+            assert_eq!(Executive::apply_extrinsic(tampered), bad_proof());
         }
     });
 }
 
-fn hybrid_threshold() -> ThresholdPair {
-    ThresholdPair::new(
-        2,
-        vec![
-            Arc::new(Sr25519Keyring::Dave.pair()),
-            Arc::new(fn_dsa512::Pair::from_seed(&[4; 32])),
-        ],
+/// A hybrid key: Dave's sr25519 key + an FN-DSA-512 key.
+fn hybrid_pair() -> HybridPair {
+    HybridPair::new(
+        Arc::new(Sr25519Keyring::Dave.pair()),
+        Arc::new(fn_dsa512::Pair::from_seed(&[4; 32])),
     )
-    .expect("well-formed key")
 }
 
-/// A 2-of-2 hybrid (sr25519 + FN-DSA-512) threshold account is an identity's primary key and
-/// signs transactions; it is charged both member checks plus the threshold overhead.
+/// A native hybrid account (marked id) is an identity's primary key and signs transactions; it
+/// is charged both halves' checks.
 #[test]
-fn threshold_signed_extrinsic_is_applied() {
+fn hybrid_signed_extrinsic_is_applied() {
     ExtBuilder::default().monied(true).build().execute_with(|| {
-        let pair = hybrid_threshold();
+        let pair = hybrid_pair();
         let acc = pair.account_id();
+        assert!(polymesh_signatures::is_pq_account_id(&acc));
         let (_, did) = make_account_with_balance(acc.clone(), FUNDS).expect("register did");
         assert_eq!(
             KeyRecords::<TestStorage>::get(&acc),
@@ -440,43 +470,194 @@ fn threshold_signed_extrinsic_is_applied() {
         let xt = signed_xt_by(acc.clone(), remark(), |b| pair.sign(b, true).into());
         assert_eq!(
             extra_weight(&xt),
-            THRESHOLD_OVERHEAD_WEIGHT + verify_weight(SchemeId::FnDsa512)
+            verify_weight(SchemeId::FnDsa512) + registry_read()
         );
         assert_ok!(Executive::apply_extrinsic(xt).expect("valid transaction"));
         assert_eq!(System::account_nonce(&acc), 1);
     });
 }
 
-/// A threshold signature missing a member signature, or with one member signature replaced
-/// by a valid signature from another key, is rejected.
+/// A hybrid signature with one half missing its message, or replaced by a valid signature
+/// from another key, is rejected.
 #[test]
-fn incomplete_threshold_signature_is_bad_proof() {
+fn incomplete_hybrid_signature_is_bad_proof() {
     ExtBuilder::default().monied(true).build().execute_with(|| {
-        let pair = hybrid_threshold();
+        let pair = hybrid_pair();
         let acc = pair.account_id();
         make_account_with_balance(acc.clone(), FUNDS).expect("register did");
 
-        let bad_proof = Err(TransactionValidityError::Invalid(
-            InvalidTransaction::BadProof,
-        ));
-        // Only the classical member signed.
+        // The classical half signed something else.
         let xt = signed_xt_by(acc.clone(), remark(), |b| {
             let mut sig = pair.sign(b, true);
-            sig.signatures = sig.signatures[..1].to_vec().try_into().expect("fits");
+            sig.ec = pair.sign(b"other", true).ec;
             sig.into()
         });
-        assert_eq!(Executive::apply_extrinsic(xt), bad_proof);
+        assert_eq!(Executive::apply_extrinsic(xt), bad_proof());
 
-        // The FN-DSA member's signature comes from another FN-DSA key.
+        // The PQ half comes from another FN-DSA key.
         let other = fn_dsa512::Pair::from_seed(&[5; 32]);
         let xt = signed_xt_by(acc.clone(), remark(), |b| {
             let mut sig = pair.sign(b, true);
-            sig.signatures[1].1 = other.sign_leaf(&pair.key().leaf_message(b));
-            assert!(matches!(sig.signatures[1].1, LeafSignature::FnDsa512(_)));
+            sig.pq = other.pq_sign(b, pair.key().label().as_bytes());
             sig.into()
         });
-        assert_eq!(Executive::apply_extrinsic(xt), bad_proof);
+        assert_eq!(Executive::apply_extrinsic(xt), bad_proof());
         assert_eq!(System::account_nonce(&acc), 0);
+    });
+}
+
+/// A hybrid key for upgrading `ring`'s classical account: its own sr25519 key + ML-DSA-65.
+fn upgrade_pair(ring: Sr25519Keyring, pq_seed: u8) -> HybridPair {
+    HybridPair::new(Arc::new(ring.pair()), Arc::new(pq_pair(pq_seed)))
+}
+
+/// A classical account upgrades in place: it keeps its account id and identity, signs with
+/// its hybrid key from then on, and classical signatures for it are rejected (transactions
+/// and off-chain signatures).
+#[test]
+fn classical_account_upgrades_to_hybrid_in_place() {
+    ExtBuilder::default().monied(true).build().execute_with(|| {
+        System::set_block_number(1);
+        let alice = User::new(Sr25519Keyring::Alice);
+        let acc = alice.acc();
+        let pair = upgrade_pair(Sr25519Keyring::Alice, 11);
+        assert_eq!(pair.upgraded_account_id(), acc);
+
+        // Before: a classical off-chain signature verifies.
+        let msg = b"off-chain message";
+        let off_chain = OffChainSignature::<TestStorage>::from(Sr25519Keyring::Alice.sign(msg));
+        assert!(off_chain.verify(&msg[..], &acc));
+
+        // 1. Register the hybrid key with a classical-signed transaction and a PQ proof.
+        let call = RuntimeCall::Identity(pallet_identity::Call::register_signing_key {
+            key: pair.key().clone().into(),
+            proof: Some(pair.upgrade_proof()),
+        });
+        let xt = sr_signed_xt(Sr25519Keyring::Alice, call);
+        assert_ok!(Executive::apply_extrinsic(xt).expect("valid sr25519 tx"));
+        assert_eq!(
+            Identity::signing_key(&acc),
+            Some(MultiPublicKey::from(pair.key().clone()))
+        );
+        assert!(!Identity::classical_signature_allowed(&acc));
+        System::assert_has_event(
+            pallet_identity::Event::<TestStorage>::SigningKeyRegistered(
+                acc.clone(),
+                PqScheme::Hybrid,
+            )
+            .into(),
+        );
+
+        // 2. Classical signatures are rejected from now on.
+        let xt = sr_signed_xt(Sr25519Keyring::Alice, remark());
+        assert_eq!(Executive::apply_extrinsic(xt), bad_proof());
+        assert!(!off_chain.verify(&msg[..], &acc));
+
+        // 3. Hybrid signatures (key from the registry) work, and act for the same identity.
+        let nonce = System::account_nonce(&acc);
+        let xt = signed_xt_by(acc.clone(), remark(), |b| {
+            pair.sign_for(&acc, b, false).into()
+        });
+        assert_ok!(Executive::apply_extrinsic(xt).expect("valid hybrid tx"));
+        assert_eq!(System::account_nonce(&acc), nonce + 1);
+        assert_eq!(
+            KeyRecords::<TestStorage>::get(&acc),
+            Some(KeyRecord::PrimaryKey(alice.did))
+        );
+
+        // A hybrid signature with another PQ key (same classical key) is rejected.
+        let attacker = upgrade_pair(Sr25519Keyring::Alice, 12);
+        let xt = signed_xt_by(acc.clone(), remark(), |b| {
+            attacker.sign_for(&acc, b, true).into()
+        });
+        assert_eq!(Executive::apply_extrinsic(xt), bad_proof());
+
+        // 4. Key rotation: the account replaces its PQ key, signing with the current hybrid key.
+        let rotated = upgrade_pair(Sr25519Keyring::Alice, 13);
+        let call = RuntimeCall::Identity(pallet_identity::Call::register_signing_key {
+            key: rotated.key().clone().into(),
+            proof: Some(rotated.upgrade_proof()),
+        });
+        let xt = signed_xt_by(acc.clone(), call, |b| pair.sign_for(&acc, b, false).into());
+        assert_ok!(Executive::apply_extrinsic(xt).expect("valid hybrid tx"));
+        let xt = signed_xt_by(acc.clone(), remark(), |b| {
+            pair.sign_for(&acc, b, false).into()
+        });
+        assert_eq!(Executive::apply_extrinsic(xt), bad_proof());
+        let xt = signed_xt_by(acc.clone(), remark(), |b| {
+            rotated.sign_for(&acc, b, false).into()
+        });
+        assert_ok!(Executive::apply_extrinsic(xt).expect("valid hybrid tx"));
+    });
+}
+
+/// Upgrade registrations that must fail.
+#[test]
+fn invalid_upgrade_registrations_are_rejected() {
+    ExtBuilder::default().monied(true).build().execute_with(|| {
+        let bob = User::new(Sr25519Keyring::Bob);
+        let origin = || RuntimeOrigin::signed(bob.acc());
+        let pair = upgrade_pair(Sr25519Keyring::Bob, 21);
+        type E = pallet_identity::Error<TestStorage>;
+
+        // No proof, or a proof by another PQ key, or for another account.
+        assert_noop!(
+            Identity::register_signing_key(origin(), pair.key().clone().into(), None),
+            E::InvalidSigningKeyProof
+        );
+        let other = upgrade_pair(Sr25519Keyring::Bob, 22);
+        assert_noop!(
+            Identity::register_signing_key(
+                origin(),
+                pair.key().clone().into(),
+                Some(other.upgrade_proof())
+            ),
+            E::InvalidSigningKeyProof
+        );
+        let charlie = upgrade_pair(Sr25519Keyring::Charlie, 21);
+        assert_noop!(
+            Identity::register_signing_key(
+                origin(),
+                pair.key().clone().into(),
+                Some(charlie.upgrade_proof())
+            ),
+            E::InvalidSigningKeyProof
+        );
+        // A hybrid key whose classical half is another account's key.
+        assert_noop!(
+            Identity::register_signing_key(
+                origin(),
+                charlie.key().clone().into(),
+                Some(charlie.upgrade_proof())
+            ),
+            E::SigningKeyNotForAccount
+        );
+        // A single PQ key (hybrid only for now), and a classical key.
+        assert_noop!(
+            Identity::register_signing_key(origin(), pq_pair(21).public().into(), None),
+            E::UpgradeRequiresHybridKey
+        );
+        assert_noop!(
+            Identity::register_signing_key(
+                origin(),
+                MultiPublicKey::from(Sr25519Keyring::Bob.public()),
+                None
+            ),
+            E::NotPostQuantumKey
+        );
+        assert!(Identity::classical_signature_allowed(&bob.acc()));
+    });
+}
+
+/// A classical off-chain signature is never accepted for a post-quantum account.
+#[test]
+fn off_chain_signature_rejected_for_pq_account() {
+    ExtBuilder::default().monied(true).build().execute_with(|| {
+        let acc = pq_account(&pq_pair(1));
+        assert!(!Identity::classical_signature_allowed(&acc));
+        // Whatever the signature, the guard rejects it before any curve arithmetic.
+        let sig = OffChainSignature::<TestStorage>::from(Sr25519Keyring::Alice.sign(b"m"));
+        assert!(!sig.verify(&b"m"[..], &acc));
     });
 }
 

@@ -59,6 +59,7 @@ pub fn self_test_crypto() -> Result<(), WorkerError> {
         alg: 1,
         public: Vec::new(),
         message: b"m".to_vec(),
+        ctx: Vec::new(),
         signature: Vec::new(),
     };
     match instance.execute(&WorkRequest::new(&req))? {

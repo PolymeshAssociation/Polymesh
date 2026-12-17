@@ -9218,6 +9218,7 @@ dependencies = [
  "pallet-timestamp",
  "parity-scale-codec",
  "polymesh-primitives",
+ "polymesh-signatures",
  "scale-info",
  "schnorrkel",
  "serde",
@@ -11746,7 +11747,7 @@ dependencies = [
 [[package]]
 name = "polymesh-signatures"
 version = "0.1.0"
-source = "git+https://github.com/PolymeshAssociation/polymesh-api?branch=pqc-multisignature-poc#3d43e27b651a06b25f8e384fd18407a015d9fa1f"
+source = "git+https://github.com/PolymeshAssociation/polymesh-api?branch=pqc-multisignature-poc#06cb747088e9f87afac38db382fabaed02c7c7d6"
 dependencies = [
  "fn-dsa-comm",
  "fn-dsa-kgen",
@@ -11756,8 +11757,10 @@ dependencies = [
  "libcrux-ml-dsa",
  "parity-scale-codec",
  "rand_chacha 0.3.1",
+ "rand_core 0.6.4",
  "scale-info",
  "serde",
+ "sha2 0.10.9",
  "sp-core",
  "sp-io",
  "sp-runtime",
