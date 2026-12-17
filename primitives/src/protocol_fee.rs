@@ -53,6 +53,9 @@ pub enum ProtocolOp {
     NFTCreateCollection,
     /// Fee charged when minting NFTs.
     NFTMint,
+    /// Fee charged when registering a post-quantum signing key for an account (e.g. upgrading
+    /// a classical account in place to a hybrid key).  Experimental (PQC proof of concept).
+    IdentityRegisterSigningKey,
 }
 
 /// Common interface to protocol fees for runtime modules.

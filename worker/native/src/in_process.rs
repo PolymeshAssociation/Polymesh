@@ -1,4 +1,6 @@
 use polymesh_worker::backend::BackendModule;
+#[path = "crypto.rs"]
+mod crypto;
 #[path = "dart.rs"]
 mod dart;
 #[path = "testing.rs"]
@@ -12,4 +14,8 @@ pub fn dart_module() -> Option<Box<dyn BackendModule>> {
 
 pub fn testing_module() -> Option<Box<dyn BackendModule>> {
     Some(Box::new(testing::NativeTestingModule))
+}
+
+pub fn crypto_module() -> Option<Box<dyn BackendModule>> {
+    Some(Box::new(crypto::NativeCryptoModule))
 }

@@ -130,13 +130,22 @@ impl<Api> RuntimeApiCollection for Api where
 //
 // To build with only a subset, disable the default features, e.g.
 // `cargo build --no-default-features --features std,worker_polkavm,worker_wasmtime,worker_wasmer,host_curves`.
+//
+// `polymesh_crypto_host::polymesh_crypto` (`PolymeshCrypto`, the extensible signature-verification
+// interface) is registered from v8.x so that every node has it before a runtime imports it
+// (planned for v9.0; see `docs/plans/pqc-crypto-host-interface.md`). v8.x runtimes don't import
+// it, so registering it changes nothing for them.
 #[cfg(feature = "host_workers")]
 type PolymeshHostFunctions = (
     polymesh_worker_extension::native_polymesh_worker::HostFunctions,
     polymesh_native_crypto::HostFunctions,
+    polymesh_crypto_host::polymesh_crypto::HostFunctions,
 );
 #[cfg(all(feature = "host_curves", not(feature = "host_workers")))]
-type PolymeshHostFunctions = polymesh_native_crypto::HostFunctions;
+type PolymeshHostFunctions = (
+    polymesh_native_crypto::HostFunctions,
+    polymesh_crypto_host::polymesh_crypto::HostFunctions,
+);
 #[cfg(all(
     feature = "no_host_fns",
     not(any(feature = "host_workers", feature = "host_curves"))

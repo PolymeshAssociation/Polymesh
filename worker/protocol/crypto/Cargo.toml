@@ -1,0 +1,86 @@
+[package]
+name = "polymesh-worker-protocol-crypto"
+version = "0.1.0"
+authors = ["Polymesh Labs"]
+license-file = "../../../LICENSE"
+repository = "https://github.com/PolymeshAssociation/Polymesh"
+description = "Worker module for signature verification (mirrors the PolymeshCrypto host interface)"
+edition = "2024"
+
+[dependencies]
+log = "0.4"
+
+polymesh-worker-common = { workspace = true, default-features = false }
+polymesh-worker-extension = { workspace = true, default-features = false, optional = true }
+# The shared implementation (also behind the node's `PolymeshCrypto` host functions).
+polymesh-crypto-host = { workspace = true, default-features = false }
+
+# Substrate
+# Only to turn off `sp-io`'s runtime allocator and panic handler in the PolkaVM/WASM modules
+# (built with `--cfg substrate_runtime`, see `worker/build_*.sh`); the module has its own.
+sp-io = { workspace = true, default-features = false, optional = true, features = [
+  "disable_allocator",
+  "disable_oom",
+  "disable_panic_handler",
+] }
+scale-info = { workspace = true, default-features = false, features = [
+  "derive",
+] }
+codec = { workspace = true, default-features = false, features = ["derive"] }
+sp-std = { workspace = true, default-features = false }
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+picoalloc = "5.2.0"
+
+[target.'cfg(target_env = "polkavm")'.dependencies]
+polkavm-derive = { workspace = true, default-features = true }
+picoalloc = "5.2.0"
+
+[target.'cfg(not(any(target_family = "wasm", target_env = "polkavm")))'.dependencies]
+picoalloc = { version = "5.2.0", optional = true }
+
+[features]
+default = ["std"]
+
+# Directly implement protocol logic (i.e. don't use a host function).
+impl_protocol = []
+
+polkavm = [
+  "dep:sp-io",
+  "polymesh-worker-common/host_logger",
+  "polymesh-worker-common/polkavm",
+  "impl_protocol",
+]
+
+wasm = [
+  "dep:sp-io",
+  "polymesh-worker-common/host_logger",
+  "impl_protocol",
+]
+
+# Native shared library loaded by the native backend's worker process.
+native_module = [
+  "dep:picoalloc",
+  "polymesh-worker-common/native_module",
+  "impl_protocol",
+]
+
+native = []
+
+# Runtime side: send requests to the worker, falling back to runtime execution.
+runtime = [
+  "native",
+  "polymesh-worker-extension",
+]
+runtime_only = [
+  "native",
+  "impl_protocol",
+]
+
+no_std = []
+std = [
+  "impl_protocol",
+  "codec/std",
+  "sp-std/std",
+  "polymesh-crypto-host/std",
+]

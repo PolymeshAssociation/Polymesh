@@ -47,6 +47,10 @@ libc = "0.2"
 
 [dev-dependencies]
 polymesh-worker-protocol-testing = { workspace = true, default-features = false, features = ["std", "native", "testing"] }
+polymesh-worker-protocol-crypto = { workspace = true, default-features = false, features = ["std", "native"] }
+polymesh-crypto-host = { workspace = true, default-features = false, features = ["std"] }
+polymesh-signatures = { workspace = true, default-features = false, features = ["std"] }
+sp-core = { workspace = true }
 
 [features]
 default = [

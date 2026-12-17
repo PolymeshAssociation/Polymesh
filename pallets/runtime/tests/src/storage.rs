@@ -723,7 +723,8 @@ impl pallet_identity::Config for TestStorage {
     type Balances = balances::Pallet<TestStorage>;
     type TxFeeHandler = polymesh_runtime_common::fee_details::TxFeeHandler<TestStorage>;
     type Public = <MultiSignature as Verify>::Signer;
-    type OffChainSignature = MultiSignature;
+    type OffChainSignature =
+        polymesh_runtime_common::off_chain_signature::OffChainSignature<TestStorage>;
     type ProtocolFee = protocol_fee::Pallet<TestStorage>;
     type GCVotingMajorityOrigin = VMO<committee::Instance1>;
     type WeightInfo = polymesh_weights::pallet_identity::SubstrateWeight;
@@ -1138,7 +1139,7 @@ fn sign(checked_extrinsic: CheckedExtrinsic) -> UncheckedExtrinsic {
 }
 
 /// Returns transaction extra.
-fn signed_extra(nonce: Nonce) -> TxExtension {
+pub(crate) fn signed_extra(nonce: Nonce) -> TxExtension {
     (
         (
             frame_system::AuthorizeCall::new(),

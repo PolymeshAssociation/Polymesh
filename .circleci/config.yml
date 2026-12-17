@@ -110,11 +110,11 @@ jobs:
       - run:
           name: Check deterministic worker module artifacts
           command: |
-            ./worker/rebuild.sh v0 v1
-            changes="$(git status --porcelain --untracked-files=all -- worker/modules/dart)"
+            ./worker/rebuild.sh v0 v1 crypto
+            changes="$(git status --porcelain --untracked-files=all -- worker/modules/dart worker/modules/crypto)"
             if [[ -n "$changes" ]]; then
               echo "$changes"
-              git diff -- worker/modules/dart
+              git diff -- worker/modules/dart worker/modules/crypto
               exit 1
             fi
           no_output_timeout: 30m

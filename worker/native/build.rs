@@ -93,4 +93,11 @@ fn main() {
         "polymesh-worker-protocol-testing",
         "native_module,testing,version_v0",
     );
+    build_module(
+        root,
+        out,
+        &target,
+        "polymesh-worker-protocol-crypto",
+        "native_module",
+    );
 }

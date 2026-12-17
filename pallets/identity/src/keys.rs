@@ -490,9 +490,11 @@ impl<T: Config> Pallet<T> {
             // Constraint 1-to-1 account to DID.
             Self::ensure_key_did_unlinked(&secondary_key.key)?;
 
-            // Verify the signature.
+            // Verify the signature.  It is classical (sr25519/ed25519, the account id as the
+            // public key), so never accepted for a post-quantum or upgraded account.
             ensure!(
-                authorization.verify_any_signature(&secondary_key.key, auth_signature),
+                Self::classical_signature_allowed(&secondary_key.key)
+                    && authorization.verify_any_signature(&secondary_key.key, auth_signature),
                 Error::<T>::InvalidAuthorizationSignature
             );
 

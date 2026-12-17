@@ -13,6 +13,10 @@ name = "polymesh"
 path = "src/bin/main.rs"
 
 [patch.crates-io]
+# Redirect crates.io `sp-*` crates (used by polymesh-dart and polymesh-signatures) to our fork.
+sp-core = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
+sp-io = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
+sp-runtime = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
 # Patch this to avoid duplicate deps (subxt uses this dep).
 sp-crypto-hashing = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
 
@@ -36,9 +40,9 @@ schnorr_pok = { git = "https://github.com/PolymeshAssociation/crypto", tag = "da
 #polymesh-dart = { path = "../polymesh-dart" }
 #polymesh-dart-bp = { path = "../polymesh-dart/dart-bp" }
 #polymesh-dart-common = { path = "../polymesh-dart/dart-common" }
-polymesh-dart = { git = "https://github.com/PolymeshAssociation/polymesh-dart", tag = "dart-v1.0.1" }
-polymesh-dart-bp = { git = "https://github.com/PolymeshAssociation/polymesh-dart", tag = "dart-v1.0.1" }
-polymesh-dart-common = { git = "https://github.com/PolymeshAssociation/polymesh-dart", tag = "dart-v1.0.1" }
+polymesh-dart = { git = "https://github.com/PolymeshAssociation/polymesh-dart", branch = "sp-io-dep" } # PQC POC: sp-io from crates.io
+polymesh-dart-bp = { git = "https://github.com/PolymeshAssociation/polymesh-dart", branch = "sp-io-dep" }
+polymesh-dart-common = { git = "https://github.com/PolymeshAssociation/polymesh-dart", branch = "sp-io-dep" }
 
 # Polymesh changes to Arkworks.
 #ark-serialize = { path = "../arkworks-algebra/serialize" }
@@ -93,6 +97,7 @@ members = [
     "worker/native",
     "worker/protocol/dart-v1",
     "worker/protocol/testing",
+    "worker/protocol/crypto",
     "pallets/asset",
     "pallets/base",
     "pallets/committee",
@@ -135,6 +140,7 @@ members = [
     "rpc",
     "rpc/runtime-api",
     "native-crypto",
+    "crypto-host",
 ]
 exclude = ["contracts", "integration", "metadata-tools", "worker/protocol/dart-v0"]
 
@@ -155,11 +161,13 @@ polymesh-worker-common = { path = "worker/common", default-features = false }
 polymesh-worker-native = { path = "worker/native", default-features = false }
 polymesh-worker-protocol-dart-v1 = { path = "worker/protocol/dart-v1", default-features = false }
 polymesh-worker-protocol-testing = { path = "worker/protocol/testing", default-features = false }
+polymesh-worker-protocol-crypto = { path = "worker/protocol/crypto", default-features = false }
 schnellru = { version = "0.2.4", default-features = false }
 rayon = { version = "1.8" }
 
 # Polymesh native MSM and hash to curve
 polymesh-native-crypto = { path = "native-crypto", default-features = false }
+polymesh-crypto-host = { path = "crypto-host", default-features = false }
 
 # Polkavm for protocol workers.
 polkavm = { version = "0.33", default-features = false }
@@ -197,6 +205,10 @@ pallet-worker-testing = { path = "pallets/worker-modules/worker-testing", defaul
 # Common
 polymesh-runtime-common = { path = "pallets/runtime/common", default-features = false }
 polymesh-primitives = { path = "primitives", default-features = false }
+# Signature types shared with polymesh-api (classical + post-quantum).  PQC POC: git branch;
+# use the local path to test unpushed changes.
+polymesh-signatures = { git = "https://github.com/PolymeshAssociation/polymesh-api", branch = "pqc-multisignature-poc", default-features = false }
+#polymesh-signatures = { path = "../polymesh-api/crates/polymesh-signatures", default-features = false }
 polymesh-primitives-derive = { path = "primitives_derive", default-features = false }
 polymesh-weights = { path = "pallets/weights/", default-features = false }
 polymesh-precompiles = { path = "precompiles", default-features = false}
@@ -387,6 +399,8 @@ polymesh-runtime-common = { workspace = true, default-features = false }
 
 # Host MSM and hash to curve.
 polymesh-native-crypto = { workspace = true, default-features = false }
+# `PolymeshCrypto` host functions (registered, not yet imported by the runtimes).
+polymesh-crypto-host = { workspace = true, default-features = false, features = ["host-interface"] }
 
 # Polymesh worker service
 polymesh-worker = { workspace = true, default-features = false }
@@ -576,6 +590,7 @@ worker_wasmtime = [
 std = [
     "serde/std",
     "polymesh-native-crypto/std",
+    "polymesh-crypto-host/std",
     "polymesh-worker/std",
     "polymesh-worker-extension/std",
     "polymesh-worker-native/std",

@@ -34,6 +34,7 @@ pallet-treasury = { workspace = true, default-features = false }
 pallet-utility = { workspace = true, default-features = false }
 pallet-worker-modules = { workspace = true, default-features = false }
 polymesh-primitives = { workspace = true, default-features = false }
+polymesh-signatures = { workspace = true, default-features = false, features = ["full_crypto"] }
 pallet-precompiles = { workspace = true, default-features = false }
 polymesh-precompiles = { workspace = true, default-features = false }
 polymesh-runtime-common = { workspace = true, default-features = false }
@@ -183,6 +184,7 @@ std = [
     "pallet-treasury/std",
     "pallet-sudo/std",
     "polymesh-primitives/std",
+    "polymesh-signatures/std",
     "pallet-precompiles/std",
     "polymesh-precompiles/std",
     "polymesh-runtime-common/std",
