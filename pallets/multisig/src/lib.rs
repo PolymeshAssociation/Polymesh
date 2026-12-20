@@ -135,7 +135,7 @@ type IdentityPallet<T> = pallet_identity::Pallet<T>;
 storage_migration_ver!(3);
 
 /// Minimum `max_weight` required to execute a proposal
-pub const MIN_PROPOSAL_WEIGHT: Weight = Weight::from_parts(1_000_000_000, 0);
+pub const MIN_PROPOSAL_WEIGHT: Weight = Weight::from_parts(7_000_000_000, 0);
 
 fn add_base_weight(base_weight: Weight, post_info: &mut PostDispatchInfo) {
     if let Some(actual_weight) = &mut post_info.actual_weight {
@@ -547,7 +547,10 @@ pub mod pallet {
             let signer = ensure_signed(origin)?;
             if let Some(proposal_id) = AuthToProposalId::<T>::get(&multisig, auth_id) {
                 let proposal = Call::<T>::join_identity { auth_id }.into();
-                let max_weight = Self::proposal_execution_weight(&proposal);
+                let recorded_weight = ProposalWeights::<T>::get(&multisig, proposal_id)
+                    .filter(|w| !w.is_zero())
+                    .unwrap_or(MIN_PROPOSAL_WEIGHT);
+                let max_weight = Self::proposal_execution_weight(&proposal).max(recorded_weight);
                 with_base_weight(<T as Config>::WeightInfo::approve_join_identity(), || {
                     Self::base_approve(&multisig, signer, proposal_id, max_weight)
                 })
