@@ -2107,3 +2107,76 @@ fn unrecorded_proposal_weight_requires_minimum() {
         );
     });
 }
+
+/// Creates a 2-of-2 multisig without an identity, and a pending `join_identity` proposal approved
+/// by Charlie. Returns the multisig address, Dave's account, the auth id and the proposal id.
+fn setup_pending_join_identity() -> (AccountId, AccountId, u64, u64) {
+    let alice = User::new(Sr25519Keyring::Alice);
+    let charlie_signer = Sr25519Keyring::Charlie.to_account_id();
+    let dave_signer = Sr25519Keyring::Dave.to_account_id();
+    let ms_address = setup_multisig(
+        alice.acc(),
+        2,
+        create_signers(vec![charlie_signer.clone(), dave_signer.clone()]),
+    );
+    assert_ok!(Identity::leave_identity_as_key(Origin::signed(
+        ms_address.clone()
+    )));
+    let auth_id = Identity::add_auth(
+        alice.did,
+        Signatory::Account(ms_address.clone()),
+        AuthorizationData::JoinIdentity(Permissions::empty()),
+        None,
+    )
+    .unwrap();
+    assert_ok!(MultiSig::approve_join_identity(
+        Origin::signed(charlie_signer),
+        ms_address.clone(),
+        auth_id,
+    ));
+    let proposal_id = NextProposalId::<TestStorage>::get(&ms_address) - 1;
+    (ms_address, dave_signer, auth_id, proposal_id)
+}
+
+#[test]
+fn approve_join_identity_after_weights_decrease() {
+    ExtBuilder::default().build().execute_with(|| {
+        let (ms_address, dave_signer, auth_id, proposal_id) = setup_pending_join_identity();
+        // Simulate a runtime upgrade that lowered the weights after the proposal was created.
+        let recorded = ProposalWeights::<TestStorage>::get(&ms_address, proposal_id).unwrap();
+        ProposalWeights::<TestStorage>::insert(
+            &ms_address,
+            proposal_id,
+            recorded.saturating_mul(10),
+        );
+
+        assert_ok!(MultiSig::approve_join_identity(
+            Origin::signed(dave_signer),
+            ms_address.clone(),
+            auth_id,
+        ));
+        assert_eq!(
+            ProposalStates::<TestStorage>::get(&ms_address, proposal_id),
+            Some(ProposalState::ExecutionSuccessful)
+        );
+    });
+}
+
+#[test]
+fn approve_join_identity_legacy_proposal() {
+    ExtBuilder::default().build().execute_with(|| {
+        let (ms_address, dave_signer, auth_id, proposal_id) = setup_pending_join_identity();
+        // Simulate a proposal created before `ProposalWeights` existed.
+        ProposalWeights::<TestStorage>::remove(&ms_address, proposal_id);
+
+        assert_ok!(MultiSig::approve_join_identity(
+            Origin::signed(dave_signer),
+            ms_address.clone(),
+            auth_id,
+        ));
+        assert_eq!(
+            ProposalStates::<TestStorage>::get(&ms_address, proposal_id),
+            Some(ProposalState::ExecutionSuccessful)
+        );
+    });
+}
