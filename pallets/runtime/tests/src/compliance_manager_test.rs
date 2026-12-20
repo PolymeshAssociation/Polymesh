@@ -1,5 +1,6 @@
 use chrono::prelude::Utc;
 use frame_support::traits::Currency;
+use frame_support::weights::Weight;
 use frame_support::{assert_noop, assert_ok};
 use sp_std::prelude::*;
 
@@ -1778,4 +1779,71 @@ fn should_limit_number_of_trusted_issuer_claim_types_we() {
         asset_id,
         max_issuer
     ));
+}
+
+/// The ERC-7943 precompiles give the compliance walk a meter bounded by the
+/// `*_max_metered_weight` functions, so the heaviest compliance the chain accepts must fit in it.
+#[test]
+fn max_metered_weight_covers_max_complexity() {
+    ExtBuilder::default().build().execute_with(|| {
+        let owner = User::new(Sr25519Keyring::Alice);
+        let issuer = User::new(Sr25519Keyring::Bob);
+        let receiver = User::new(Sr25519Keyring::Charlie);
+        let asset_id = create_and_issue_sample_asset(&owner);
+        let scope = Scope::Asset(asset_id);
+
+        // Every condition relies on the default issuer, the heaviest charge per unit of complexity
+        let ty = ConditionType::IsPresent(Claim::KnowYourCustomer(scope.clone()));
+        let max_complexity =
+            <TestStorage as pallet_compliance_manager::Config>::MaxConditionComplexity::get();
+        let conditions = vec![Condition::from_dids(ty, &[]); max_complexity as usize];
+        assert_ok!(ComplianceManager::add_default_trusted_claim_issuer(
+            owner.origin(),
+            asset_id,
+            issuer.issuer(),
+        ));
+        assert_ok!(ComplianceManager::add_compliance_requirement(
+            owner.origin(),
+            asset_id,
+            conditions,
+            vec![]
+        ));
+        // The sender has the claim, so all conditions are evaluated
+        assert_add_claim!(
+            issuer.origin(),
+            owner.did,
+            Claim::KnowYourCustomer(scope),
+            None
+        );
+
+        let sender = PortfolioId::default_portfolio(owner.did).into();
+        let receiver = PortfolioId::default_portfolio(receiver.did).into();
+
+        let mut weight_meter = WeightMeter::from_limit_unchecked(
+            Weight::zero(),
+            Asset::transfer_is_allowed_for_holder_max_metered_weight(),
+        );
+        assert!(Asset::transfer_is_allowed_for_holder(
+            &sender,
+            &asset_id,
+            true,
+            &mut weight_meter
+        ));
+        assert!(!weight_meter.limit_exceeded());
+
+        let mut weight_meter = WeightMeter::from_limit_unchecked(
+            Weight::zero(),
+            Asset::asset_transfer_report_max_metered_weight(),
+        );
+        let errors = Asset::asset_transfer_report(
+            &sender,
+            &receiver,
+            &asset_id,
+            1,
+            false,
+            &mut weight_meter,
+        );
+        assert!(errors.is_empty(), "{errors:?}");
+        assert!(!weight_meter.limit_exceeded());
+    });
 }

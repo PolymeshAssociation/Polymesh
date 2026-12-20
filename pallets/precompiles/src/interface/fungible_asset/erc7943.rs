@@ -23,10 +23,9 @@ use pallet_revive::precompiles::Ext;
 use pallet_asset::WeightInfo;
 use polymesh_precompiles::{IFungibleAsset, IFungibleAssetEvents};
 use polymesh_primitives::asset::{AssetHolder, AssetId};
-use polymesh_primitives::{Balance, WeightMeter};
-use sp_runtime::Weight;
+use polymesh_primitives::Balance;
 
-use crate::common::{revert, Common, ERR_WEIGHT_LIMIT_EXCEEDED};
+use crate::common::Common;
 use crate::interface::{
     FungibleAssetInterface, ERC165_INTERFACE_ID, ERC20_INTERFACE_ID, ERC7943_FUNGIBLE_INTERFACE_ID,
 };
@@ -39,36 +38,26 @@ impl<T: Config> FungibleAssetInterface<T> {
         call: &IFungibleAsset::canTransferCall,
         env: &mut impl Ext<T = T>,
     ) -> Result<Vec<u8>, Error> {
-        let best_case_weight =
-            <T as pallet_asset::Config>::WeightInfo::asset_transfer_report_best_case();
-        let worst_case_weight =
-            <T as pallet_asset::Config>::WeightInfo::asset_transfer_report_worst_case();
-        let charged = env.charge(worst_case_weight)?;
-
         let from = Common::<T>::asset_holder(env, call.from)?;
         let to = Common::<T>::asset_holder(env, call.to)?;
         let value = Common::<T>::to_balance(call.value)?;
 
         // The best case covers the fixed work, the meter only gets the variable rest
-        let mut weight_meter = WeightMeter::from_limit_unchecked(
-            Weight::zero(),
-            worst_case_weight.saturating_sub(best_case_weight),
-        );
-        let errors = pallet_asset::Pallet::<T>::asset_transfer_report(
-            &from,
-            &to,
-            &asset_id,
-            value,
-            false,
-            &mut weight_meter,
-        );
-
-        if weight_meter.limit_exceeded() {
-            return Err(revert(ERR_WEIGHT_LIMIT_EXCEEDED));
-        }
-
-        let real_consumed_weight = best_case_weight.saturating_add(weight_meter.consumed());
-        env.adjust_gas(charged, real_consumed_weight.min(worst_case_weight));
+        let errors = Common::<T>::metered_check(
+            env,
+            <T as pallet_asset::Config>::WeightInfo::asset_transfer_report_best_case(),
+            pallet_asset::Pallet::<T>::asset_transfer_report_max_metered_weight(),
+            |weight_meter| {
+                pallet_asset::Pallet::<T>::asset_transfer_report(
+                    &from,
+                    &to,
+                    &asset_id,
+                    value,
+                    false,
+                    weight_meter,
+                )
+            },
+        )?;
 
         Ok(IFungibleAsset::canTransferCall::abi_encode_returns(
             &errors.is_empty(),
@@ -197,32 +186,22 @@ impl<T: Config> FungibleAssetInterface<T> {
         call: &IFungibleAsset::canSendCall,
         env: &mut impl Ext<T = T>,
     ) -> Result<Vec<u8>, Error> {
-        let best_case_weight =
-            <T as pallet_asset::Config>::WeightInfo::transfer_is_allowed_for_holder_best_case();
-        let worst_case_weight =
-            <T as pallet_asset::Config>::WeightInfo::transfer_is_allowed_for_holder_worst_case();
-        let charged = env.charge(worst_case_weight)?;
-
         let sender = Common::<T>::asset_holder(env, call.account)?;
 
         // The best case covers the fixed work, the meter only gets the variable rest
-        let mut weight_meter = WeightMeter::from_limit_unchecked(
-            Weight::zero(),
-            worst_case_weight.saturating_sub(best_case_weight),
-        );
-        let allowed = pallet_asset::Pallet::<T>::transfer_is_allowed_for_holder(
-            &sender,
-            &asset_id,
-            true,
-            &mut weight_meter,
-        );
-
-        if weight_meter.limit_exceeded() {
-            return Err(revert(ERR_WEIGHT_LIMIT_EXCEEDED));
-        }
-
-        let real_consumed_weight = best_case_weight.saturating_add(weight_meter.consumed());
-        env.adjust_gas(charged, real_consumed_weight.min(worst_case_weight));
+        let allowed = Common::<T>::metered_check(
+            env,
+            <T as pallet_asset::Config>::WeightInfo::transfer_is_allowed_for_holder_best_case(),
+            pallet_asset::Pallet::<T>::transfer_is_allowed_for_holder_max_metered_weight(),
+            |weight_meter| {
+                pallet_asset::Pallet::<T>::transfer_is_allowed_for_holder(
+                    &sender,
+                    &asset_id,
+                    true,
+                    weight_meter,
+                )
+            },
+        )?;
 
         Ok(IFungibleAsset::canSendCall::abi_encode_returns(&allowed))
     }
@@ -233,32 +212,22 @@ impl<T: Config> FungibleAssetInterface<T> {
         call: &IFungibleAsset::canReceiveCall,
         env: &mut impl Ext<T = T>,
     ) -> Result<Vec<u8>, Error> {
-        let best_case_weight =
-            <T as pallet_asset::Config>::WeightInfo::transfer_is_allowed_for_holder_best_case();
-        let worst_case_weight =
-            <T as pallet_asset::Config>::WeightInfo::transfer_is_allowed_for_holder_worst_case();
-        let charged = env.charge(worst_case_weight)?;
-
         let receiver = Common::<T>::asset_holder(env, call.account)?;
 
         // The best case covers the fixed work, the meter only gets the variable rest
-        let mut weight_meter = WeightMeter::from_limit_unchecked(
-            Weight::zero(),
-            worst_case_weight.saturating_sub(best_case_weight),
-        );
-        let allowed = pallet_asset::Pallet::<T>::transfer_is_allowed_for_holder(
-            &receiver,
-            &asset_id,
-            false,
-            &mut weight_meter,
-        );
-
-        if weight_meter.limit_exceeded() {
-            return Err(revert(ERR_WEIGHT_LIMIT_EXCEEDED));
-        }
-
-        let real_consumed_weight = best_case_weight.saturating_add(weight_meter.consumed());
-        env.adjust_gas(charged, real_consumed_weight.min(worst_case_weight));
+        let allowed = Common::<T>::metered_check(
+            env,
+            <T as pallet_asset::Config>::WeightInfo::transfer_is_allowed_for_holder_best_case(),
+            pallet_asset::Pallet::<T>::transfer_is_allowed_for_holder_max_metered_weight(),
+            |weight_meter| {
+                pallet_asset::Pallet::<T>::transfer_is_allowed_for_holder(
+                    &receiver,
+                    &asset_id,
+                    false,
+                    weight_meter,
+                )
+            },
+        )?;
 
         Ok(IFungibleAsset::canReceiveCall::abi_encode_returns(&allowed))
     }
