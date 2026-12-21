@@ -451,6 +451,9 @@ mod runtime {
     #[runtime::pallet_index(23)]
     pub type ImOnline = pallet_im_online::Pallet<Runtime>;
 
+    #[runtime::pallet_index(24)]
+    pub type PqSeal = pallet_pq_seal::Pallet<Runtime>;
+
     #[runtime::pallet_index(26)]
     pub type Asset = pallet_asset::Pallet<Runtime>;
 

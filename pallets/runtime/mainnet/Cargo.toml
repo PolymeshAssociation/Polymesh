@@ -79,7 +79,9 @@ pallet-beefy = { workspace = true, default-features = false }
 pallet-beefy-mmr = { workspace = true, default-features = false }
 pallet-election-provider-multi-phase = { workspace = true, default-features = false }
 pallet-grandpa = { workspace = true, default-features = false }
-pallet-im-online = { workspace = true, default-features = false }
+pallet-im-online = { workspace = true, default-features = false, features = ["ml-dsa-65"] }
+pallet-pq-seal = { workspace = true, default-features = false }
+sp-consensus-pq-seal = { workspace = true, default-features = false }
 pallet-indices = { workspace = true, default-features = false }
 pallet-mmr = { workspace = true, default-features = false }
 pallet-offences = { workspace = true, default-features = false }
@@ -109,6 +111,15 @@ node-rpc-runtime-api = { workspace = true, default-features = false }
 polymesh-build-tool = { workspace = true, default-features = false, optional = true }
 
 [features]
+# PQ consensus keys use FN-DSA-512 instead of ML-DSA-65.
+pq-hybrid = ["sp-consensus-grandpa/pq-hybrid", "pallet-grandpa/pq-hybrid"]
+pq-fn-dsa = [
+    "pallet-pq-seal/fn-dsa",
+    "sp-consensus-pq-seal/fn-dsa",
+    "pallet-im-online/fn-dsa-512",
+    "sp-consensus-grandpa/pq-hybrid-fn-dsa",
+    "pallet-grandpa/pq-hybrid-fn-dsa",
+]
 default = ["std", "equalize"]
 disable_fees = ["polymesh-transaction-payment/disable_fees"]
 equalize = []
@@ -161,6 +172,8 @@ std = [
     "pallet-group/std",
     "pallet-identity/std",
     "pallet-im-online/std",
+    "pallet-pq-seal/std",
+    "sp-consensus-pq-seal/std",
     "pallet-indices/std",
     "pallet-multisig/std",
     "pallet-nft/std",

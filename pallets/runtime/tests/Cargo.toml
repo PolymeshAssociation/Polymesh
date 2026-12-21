@@ -80,11 +80,13 @@ pallet-beefy = { workspace = true, default-features = false }
 pallet-beefy-mmr = { workspace = true, default-features = false }
 pallet-election-provider-multi-phase = { workspace = true, default-features = false }
 pallet-grandpa = { workspace = true, default-features = false }
-pallet-im-online = { workspace = true, default-features = false }
+pallet-im-online = { workspace = true, default-features = false, features = ["ml-dsa-65"] }
 pallet-indices = { workspace = true, default-features = false }
 pallet-migrations = { workspace = true, default-features = false }
 pallet-mmr = { workspace = true, default-features = false }
 pallet-offences = { workspace = true, default-features = false }
+pallet-pq-seal = { workspace = true, default-features = false }
+sp-consensus-pq-seal = { workspace = true, default-features = false }
 pallet-preimage = { workspace = true, default-features = false }
 pallet-revive = { workspace = true, default-features = false }
 pallet-scheduler = { workspace = true, default-features = false }
@@ -134,6 +136,8 @@ host_curves = [
 ]
 
 equalize = []
+pq-hybrid = ["polymesh-runtime-develop/pq-hybrid"]
+pq-fn-dsa = ["polymesh-runtime-develop/pq-fn-dsa"]
 only-staking = []
 
 # Backends
@@ -169,6 +173,8 @@ std = [
     "pallet-nft/std",
     "pallet-permissions/std",
     "pallet-preimage/std",
+    "pallet-pq-seal/std",
+    "sp-consensus-pq-seal/std",
     "pallet-pips/std",
     "pallet-portfolio/std",
     "pallet-relayer/std",

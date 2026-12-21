@@ -3493,7 +3493,8 @@ impl<T: Config> Pallet<T> {
         // For normal settlements, ensure the settlement has executed.
         if normal_settlement {
             // Ensure the settlement executed after the instant receiver affirmation.
-            Self::ensure_settlement_executed(settlement_ref)?;
+            // A trustee settlement whose other parties are all finalized also finalizes here.
+            Self::ensure_settlement_executed_or_finalized(settlement_ref)?;
         }
 
         // Emit an event for the receiver affirmation.
@@ -3533,6 +3534,22 @@ impl<T: Config> Pallet<T> {
             SettlementState::<T>::get(settlement_ref).ok_or(Error::<T>::SettlementNotFound)?;
         ensure!(
             settlement_status == SettlementStatus::Executed,
+            Error::<T>::SettlementNotExecuted
+        );
+        Ok(())
+    }
+
+    /// Ensure that the settlement has been executed or finalized.
+    pub fn ensure_settlement_executed_or_finalized(
+        settlement_ref: SettlementRef,
+    ) -> Result<(), DispatchError> {
+        let settlement_status =
+            SettlementState::<T>::get(settlement_ref).ok_or(Error::<T>::SettlementNotFound)?;
+        ensure!(
+            matches!(
+                settlement_status,
+                SettlementStatus::Executed | SettlementStatus::Finalized
+            ),
             Error::<T>::SettlementNotExecuted
         );
         Ok(())

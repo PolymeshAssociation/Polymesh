@@ -126,6 +126,103 @@ To access the Polymesh Chain using the [Web Interface] do the following:
 
 3. Reload the page.
 
+# Post-quantum consensus keys (PoC)
+
+On this branch, validators sign with post-quantum (PQ) keys:
+- **Block seal.** Every block carries a PQ seal: a `Seal(*b"pqsl", sig)` digest item, placed before the BABE seal.
+- **GRANDPA.** Votes are hybrid ed25519 + ML-DSA-65.
+- **ImOnline.** Heartbeats are signed with ML-DSA-65.
+
+BABE's VRF stays on sr25519. The consensus crates come from the polkadot-sdk branch
+[`pqc-consensus-new`](https://github.com/PolymeshAssociation/polkadot-sdk/tree/pqc-consensus-new)
+(`sp-consensus-pq-seal`, `pallet-pq-seal`, `sc-consensus-pq-seal`). The design, threat model and
+measurements are in [docs/plans/pqc-consensus-poc.md](docs/plans/pqc-consensus-poc.md).
+
+## Build
+
+```bash
+cargo build --release --features pq-hybrid   # ML-DSA-65 seal and ImOnline, ed25519 + ML-DSA-65 GRANDPA
+cargo build --release --features pq-fn-dsa   # FN-DSA-512 seal and ImOnline, ed25519 + FN-DSA-512 GRANDPA
+```
+
+The feature fixes the key types at compile time, so every validator of a network must run a build
+with the same feature. Without either feature, the seal and ImOnline still use ML-DSA-65, but
+GRANDPA stays ed25519.
+
+## Turning the seal on
+
+The genesis flag `pqSeal.sealRequired` controls enforcement:
+- **Off.** A block that carries a seal must have a valid one. A block without a seal is accepted.
+- **On.** Every block needs a valid seal from its author's `pqsl` session key.
+
+Root can change the flag on a running chain with `pqSeal.setSealRequired`. Start from a non-raw spec
+and set the flag:
+
+```bash
+./target/release/polymesh build-spec --chain local > pq-spec.json
+python3 -c 'import json,sys; p=sys.argv[1]; s=json.load(open(p)); s["genesis"]["runtimeGenesis"]["patch"]["pqSeal"]={"sealRequired":True}; json.dump(s,open(p,"w"),indent=2)' pq-spec.json
+```
+
+## Local network with dev keys
+
+```bash
+scripts/pq-local-net.sh --chain pq-spec.json
+```
+
+This starts Alice, Bob, Charlie and Dave with `--alice` .. `--dave`. Each node derives every session
+key, PQ keys included, from its dev seed. Node `i` listens for p2p on port `30340+i` and for RPC on
+port `9950+i`. Logs and data go to a temporary directory, which the script prints. Ctrl-C stops
+all four nodes.
+
+`--no-pq-seal dave` starts Dave with every session key except `pqsl`. With the seal on, Dave's
+proposals fail with `seal key ... not in the keystore`, and the other three keep authoring and
+finalizing.
+
+## Network with generated keys
+
+`polymesh key insert` cannot create ML-DSA or hybrid keys. So each validator's node generates its
+own keys with `author_rotateKeys`, and the public keys go into the chain spec.
+`scripts/pq-session-keys.py` does the RPC calls and the spec edit.
+
+1. Start a throwaway node for each validator, on any chain, with a keystore directory that will
+   outlive it. Use `--keystore-path`: the default keystore sits under the chain's id, which changes
+   with the spec.
+
+   ```bash
+   ./target/release/polymesh --chain local --base-path /tmp/gen0 --keystore-path /srv/v0/keystore \
+     --rpc-port 9950 --rpc-methods unsafe
+   ```
+
+2. Generate that validator's keys and write them into entry `0` of `session.keys` in `pq-spec.json`.
+   The entry keeps its accounts; only the keys change. Repeat for each validator with its own node
+   and index, then stop the throwaway nodes.
+
+   ```bash
+   python3 scripts/pq-session-keys.py http://127.0.0.1:9950 --spec pq-spec.json --index 0
+   ```
+
+   Without `--spec`, the script prints the keys as JSON instead.
+
+3. Start each validator on the spec with its keystore. Give the first node a fixed node key, and
+   give the others its address as `--bootnodes`. `polymesh key inspect-node-key --file <file>`
+   prints the peer id.
+
+   ```bash
+   ./target/release/polymesh --chain pq-spec.json --validator --name v0 \
+     --base-path /srv/v0/data --keystore-path /srv/v0/keystore
+   ```
+
+4. Check the headers. Each block's digest ends with a 3,316 B `pqsl` seal followed by the BABE
+   seal, and `chain_getFinalizedHead` follows the head by two or three blocks.
+
+The validators in `session.keys` must also be genesis validators of the spec, with their
+identities and `validators` config. The `local` spec already sets this up for Alice to Dave. For
+other accounts, edit those genesis sections too.
+
+A validator joining a running chain calls `author_rotateKeysWithOwner(owner)` on its node, then
+submits `session.setKeys(keys, proof)` from the owner account. This path is not tested yet. The
+owner account still signs with a classical key; making accounts PQ is separate work.
+
 # Unit Tests
 
 Unit tests are packaged with the Rust code. To run these, you can execute:

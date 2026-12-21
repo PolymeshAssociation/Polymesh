@@ -148,11 +148,13 @@ pub mod pallet {
         DispatchedAs { result: DispatchResult },
     }
 
-    // Align the call size to 1KB. As we are currently compiling the runtime for native/wasm
+    // Align the call size to 8KB. As we are currently compiling the runtime for native/wasm
     // the `size_of` of the `Call` can be different. To ensure that this don't leads to
     // mismatches between native/wasm or to different metadata for the same runtime, we
     // algin the call size. The value is chosen big enough to hopefully never reach it.
-    const CALL_ALIGN: u32 = 1024;
+    // `pallet_session::Call::set_keys` holds the PQ session keys inline (6,016 B with hybrid
+    // GRANDPA keys).
+    const CALL_ALIGN: u32 = 8192;
 
     #[pallet::extra_constants]
     impl<T: Config> Pallet<T> {

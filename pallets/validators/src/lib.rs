@@ -222,7 +222,11 @@ pub mod pallet {
                 crate::log!(trace, "inserting genesis permissioned validator: {:?}", did,);
                 if <Pallet<T>>::permissioned_identity(&did).is_none() {
                     // Adding identity directly in the storage by assuming it is CDD'ed
-                    PermissionedIdentity::<T>::insert(&did, PermissionedIdentityPrefs::new(3));
+                    let count = self.validators.iter().filter(|d| **d == did).count() as u32;
+                    PermissionedIdentity::<T>::insert(
+                        &did,
+                        PermissionedIdentityPrefs::new(count.max(3)),
+                    );
                     <Pallet<T>>::deposit_event(Event::<T>::PermissionedIdentityAdded {
                         governance_councill_did: GC_DID,
                         validators_identity: did,

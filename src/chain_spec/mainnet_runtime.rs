@@ -281,6 +281,7 @@ fn session_keys(init_authorities: &[InitialAuth]) -> Vec<(AccountId, AccountId, 
                 im_online: initial_auth.4.clone(),
                 authority_discovery: initial_auth.5.clone(),
                 beefy: initial_auth.6.clone(),
+                pq_seal: initial_auth.7.clone(),
             },
         ))
     }

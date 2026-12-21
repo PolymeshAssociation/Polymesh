@@ -18,6 +18,7 @@ use sc_client_api::{Backend, BlockBackend, ExecutorProvider};
 use sc_consensus_babe::{self, SlotProportion};
 use sc_consensus_beefy as beefy;
 use sc_consensus_grandpa as grandpa;
+use sc_consensus_pq_seal::{PqSealBlockImport, PqSealProposerFactory};
 use sc_network::{
     event::Event, service::traits::NetworkService, NetworkBackend, NetworkEventStream,
 };
@@ -94,6 +95,7 @@ pub trait RuntimeApiCollection:
     + pallet_group_rpc_runtime_api::GroupApi<Block>
     + node_rpc_runtime_api::nft::NFTApi<Block>
     + node_rpc_runtime_api::settlement::SettlementApi<Block>
+    + sp_consensus_pq_seal::PqSealApi<Block>
 {
 }
 
@@ -119,6 +121,7 @@ impl<Api> RuntimeApiCollection for Api where
         + pallet_group_rpc_runtime_api::GroupApi<Block>
         + node_rpc_runtime_api::nft::NFTApi<Block>
         + node_rpc_runtime_api::settlement::SettlementApi<Block>
+        + sp_consensus_pq_seal::PqSealApi<Block>
 {
 }
 
@@ -189,6 +192,17 @@ type FullBeefyBlockImport<InnerBlockImport, R> = beefy::import::BeefyBlockImport
     FullClient<R>,
     InnerBlockImport,
     beefy_primitives::ecdsa_crypto::AuthorityId,
+>;
+/// BABE block import wrapped by the PQ seal import.
+type FullBabeBlockImport<R> = PqSealBlockImport<
+    sc_consensus_babe::BabeBlockImport<
+        Block,
+        FullClient<R>,
+        FullBeefyBlockImport<FullGrandpaBlockImport<R>, R>,
+        BabeCreateInherentDataProviders<Block>,
+        FullSelectChain,
+    >,
+    FullClient<R>,
 >;
 
 /// The transaction pool type definition.
@@ -299,13 +313,7 @@ pub fn new_partial<R>(
         (
             impl Fn(sc_rpc::SubscriptionTaskExecutor) -> Result<jsonrpsee::RpcModule<()>, ServiceError>,
             (
-                sc_consensus_babe::BabeBlockImport<
-                    Block,
-                    FullClient<R>,
-                    FullBeefyBlockImport<FullGrandpaBlockImport<R>, R>,
-                    BabeCreateInherentDataProviders<Block>,
-                    FullSelectChain,
-                >,
+                FullBabeBlockImport<R>,
                 grandpa::LinkHalf<Block, FullClient<R>, FullSelectChain>,
                 sc_consensus_babe::BabeLink<Block>,
                 beefy::BeefyVoterLinks<Block, beefy_primitives::ecdsa_crypto::AuthorityId>,
@@ -343,6 +351,7 @@ where
             vec![Arc::new(grandpa::GrandpaPruningFilter)],
         )?;
     let client = Arc::new(client);
+    let keystore = keystore_container.keystore();
     client
         .execution_extensions()
         .set_extensions_factory(polymesh_worker_extension::WorkerSessionExtensionsFactory);
@@ -402,6 +411,7 @@ where
         select_chain.clone(),
         OffchainTransactionPoolFactory::new(transaction_pool.clone()),
     )?;
+    let block_import = PqSealBlockImport::new(block_import, client.clone());
 
     let (import_queue, babe_worker_handle) =
         sc_consensus_babe::import_queue(sc_consensus_babe::ImportQueueParams {
@@ -433,7 +443,7 @@ where
         let client = client.clone();
         let pool = transaction_pool.clone();
         let select_chain = select_chain.clone();
-        let keystore = keystore_container.keystore();
+        let keystore = keystore.clone();
         let chain_spec = config.chain_spec.cloned_box();
 
         let rpc_backend = backend.clone();
@@ -510,16 +520,7 @@ pub fn new_full_base<N, R>(
     mut config: Configuration,
     enable_beefy: bool,
     disable_hardware_benchmarks: bool,
-    with_startup_data: impl FnOnce(
-        &sc_consensus_babe::BabeBlockImport<
-            Block,
-            FullClient<R>,
-            FullBeefyBlockImport<FullGrandpaBlockImport<R>, R>,
-            BabeCreateInherentDataProviders<Block>,
-            FullSelectChain,
-        >,
-        &sc_consensus_babe::BabeLink<Block>,
-    ),
+    with_startup_data: impl FnOnce(&FullBabeBlockImport<R>, &sc_consensus_babe::BabeLink<Block>),
 ) -> Result<NewFullBase<R>, ServiceError>
 where
     N: NetworkBackend<Block, <Block as BlockT>::Hash>,
@@ -554,6 +555,7 @@ where
         transaction_pool,
         other: (rpc_builder, import_setup, rpc_setup, mut telemetry),
     } = new_partial(&mut config)?;
+    let keystore_ptr = keystore_container.keystore();
 
     let prometheus_registry = config.prometheus_registry().cloned();
     let metrics = N::register_notification_metrics(
@@ -637,7 +639,7 @@ where
         config,
         backend: backend.clone(),
         client: client.clone(),
-        keystore: keystore_container.keystore(),
+        keystore: keystore_ptr.clone(),
         network: network.clone(),
         rpc_builder: Box::new(rpc_builder),
         transaction_pool: transaction_pool.clone(),
@@ -683,10 +685,11 @@ where
             prometheus_registry.as_ref(),
             telemetry.as_ref().map(|x| x.handle()),
         );
+        let proposer = PqSealProposerFactory::new(proposer, client.clone(), keystore_ptr.clone());
 
         let slot_duration = babe_link.config().slot_duration();
         let babe_config = sc_consensus_babe::BabeParams {
-            keystore: keystore_container.keystore(),
+            keystore: keystore_ptr.clone(),
             client: client.clone(),
             select_chain,
             env: proposer,
@@ -723,7 +726,7 @@ where
     // Spawn authority discovery module.
     if role.is_authority() {
         let authority_discovery_role =
-            sc_authority_discovery::Role::PublishAndDiscover(keystore_container.keystore());
+            sc_authority_discovery::Role::PublishAndDiscover(keystore_ptr.clone());
         let dht_event_stream =
             network
                 .event_stream("authority-discovery")
@@ -759,7 +762,7 @@ where
     // if the node isn't actively participating in consensus then it doesn't
     // need a keystore, regardless of which protocol we use below.
     let keystore = if role.is_authority() {
-        Some(keystore_container.keystore())
+        Some(keystore_ptr.clone())
     } else {
         None
     };
@@ -853,7 +856,7 @@ where
         let offchain_workers =
             sc_offchain::OffchainWorkers::new(sc_offchain::OffchainWorkerOptions {
                 runtime_api_provider: client.clone(),
-                keystore: Some(keystore_container.keystore()),
+                keystore: Some(keystore_ptr.clone()),
                 offchain_db: backend.offchain_storage(),
                 transaction_pool: Some(OffchainTransactionPoolFactory::new(
                     transaction_pool.clone(),

@@ -1,4 +1,7 @@
-use pallet_im_online::sr25519::AuthorityId as ImOnlineId;
+#[cfg(feature = "pq-fn-dsa")]
+use pallet_im_online::fn_dsa512::AuthorityId as ImOnlineId;
+#[cfg(not(feature = "pq-fn-dsa"))]
+use pallet_im_online::ml_dsa65::AuthorityId as ImOnlineId;
 use pallet_staking::StakerStatus;
 use sc_chain_spec::ChainSpecExtension;
 use sc_consensus_grandpa::AuthorityId as GrandpaId;
@@ -7,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use sp_authority_discovery::AuthorityId as AuthorityDiscoveryId;
 use sp_consensus_babe::AuthorityId as BabeId;
 use sp_consensus_beefy::ecdsa_crypto::AuthorityId as BeefyId;
+use sp_consensus_pq_seal::AuthorityId as PqSealId;
 use sp_core::{sr25519, Pair, Public};
 use sp_runtime::traits::{IdentifyAccount, Verify};
 use sp_runtime::Perbill;
@@ -36,6 +40,7 @@ pub(crate) type InitialAuth = (
     ImOnlineId,
     AuthorityDiscoveryId,
     BeefyId,
+    PqSealId,
 );
 pub(crate) type AccountPublic = <Signature as Verify>::Signer;
 
@@ -86,13 +91,14 @@ pub(crate) fn get_authority_keys_from_seed(s: &str, uniq: bool) -> InitialAuth {
     let stash_acc_id = seeded_acc_id(&format!("{}//stash", s));
     let acc_id = seeded_acc_id(s);
 
-    let (grandpa_id, babe_id, im_online_id, discovery_id, beefy_id) = if uniq {
+    let (grandpa_id, babe_id, im_online_id, discovery_id, beefy_id, pq_seal_id) = if uniq {
         (
             get_from_seed::<GrandpaId>(&format!("{}//gran", s)),
             get_from_seed::<BabeId>(&format!("{}//babe", s)),
             get_from_seed::<ImOnlineId>(&format!("{}//imon", s)),
             get_from_seed::<AuthorityDiscoveryId>(&format!("{}//auth", s)),
             get_from_seed::<BeefyId>(&format!("{}//beef", s)),
+            get_from_seed::<PqSealId>(&format!("{}//pqsl", s)),
         )
     } else {
         (
@@ -101,6 +107,7 @@ pub(crate) fn get_authority_keys_from_seed(s: &str, uniq: bool) -> InitialAuth {
             get_from_seed::<ImOnlineId>(s),
             get_from_seed::<AuthorityDiscoveryId>(s),
             get_from_seed::<BeefyId>(s),
+            get_from_seed::<PqSealId>(s),
         )
     };
 
@@ -112,6 +119,7 @@ pub(crate) fn get_authority_keys_from_seed(s: &str, uniq: bool) -> InitialAuth {
         im_online_id,
         discovery_id,
         beefy_id,
+        pq_seal_id,
     )
 }
 

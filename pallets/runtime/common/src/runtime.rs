@@ -126,10 +126,17 @@ macro_rules! misc_pallet_impls {
 
             type MaxAuthorities = MaxAuthorities;
             type MaxNominators = MaxNominatorRewardedPerValidator;
-            type KeyOwnerProof =
-              <Historical as KeyOwnerProofSystem<(sp_core::crypto::KeyTypeId, pallet_babe::AuthorityId)>>::Proof;
+            type KeyOwnerProof = pallet_pq_seal::equivocation::PqKeyOwnerProof;
             type EquivocationReportSystem =
-              pallet_babe::EquivocationReportSystem<Self, Offences, Historical, ReportLongevity>;
+                pallet_pq_seal::equivocation::PqBabeEquivocationReportSystem<
+                    Self,
+                    pallet_babe::EquivocationReportSystem<
+                        Self,
+                        Offences,
+                        pallet_pq_seal::equivocation::PqKeyOwnerProofSystem<Historical>,
+                        ReportLongevity,
+                    >,
+                >;
         }
 
         impl pallet_mmr::Config for Runtime {
@@ -168,8 +175,10 @@ macro_rules! misc_pallet_impls {
             type AncestryHelper = MmrLeaf;
             type WeightInfo = ();
             type KeyOwnerProof = sp_session::MembershipProof;
-            type EquivocationReportSystem =
-                pallet_beefy::EquivocationReportSystem<Self, Offences, Historical, ReportLongevity>;
+            type EquivocationReportSystem = pallet_pq_seal::equivocation::RejectInPqMode<
+                Self,
+                pallet_beefy::EquivocationReportSystem<Self, Offences, Historical, ReportLongevity>,
+            >;
         }
 
         impl pallet_indices::Config for Runtime {
@@ -285,7 +294,13 @@ macro_rules! misc_pallet_impls {
                 pub im_online: ImOnline,
                 pub authority_discovery: AuthorityDiscovery,
                 pub beefy: Beefy,
+                pub pq_seal: PqSeal,
             }
+        }
+
+        impl pallet_pq_seal::Config for Runtime {
+            type MaxAuthorities = MaxAuthorities;
+            type AdminOrigin = polymesh_primitives::EnsureRoot;
         }
 
         impl pallet_session::Config for Runtime {
@@ -587,7 +602,10 @@ macro_rules! misc_pallet_impls {
         }
 
         impl pallet_im_online::Config for Runtime {
-            type AuthorityId = pallet_im_online::sr25519::AuthorityId;
+            #[cfg(not(feature = "pq-fn-dsa"))]
+            type AuthorityId = pallet_im_online::ml_dsa65::AuthorityId;
+            #[cfg(feature = "pq-fn-dsa")]
+            type AuthorityId = pallet_im_online::fn_dsa512::AuthorityId;
             type RuntimeEvent = RuntimeEvent;
             type NextSessionRotation = Babe;
             type ValidatorSet = Historical;
@@ -606,8 +624,14 @@ macro_rules! misc_pallet_impls {
             type MaxNominators = MaxNominatorRewardedPerValidator;
             type MaxSetIdSessionEntries = MaxSetIdSessionEntries;
             type KeyOwnerProof = <Historical as KeyOwnerProofSystem<(sp_core::crypto::KeyTypeId, pallet_grandpa::AuthorityId)>>::Proof;
+            #[cfg(not(any(feature = "pq-hybrid", feature = "pq-fn-dsa")))]
+            type EquivocationReportSystem = pallet_pq_seal::equivocation::RejectInPqMode<
+                Self,
+                pallet_grandpa::EquivocationReportSystem<Self, Offences, Historical, ReportLongevity>,
+            >;
+            #[cfg(any(feature = "pq-hybrid", feature = "pq-fn-dsa"))]
             type EquivocationReportSystem =
-              pallet_grandpa::EquivocationReportSystem<Self, Offences, Historical, ReportLongevity>;
+                pallet_grandpa::EquivocationReportSystem<Self, Offences, Historical, ReportLongevity>;
         }
 
         impl pallet_treasury::Config for Runtime {
@@ -1252,6 +1276,25 @@ macro_rules! runtime_apis {
                 }
             }
 
+            impl sp_consensus_pq_seal::PqSealApi<Block> for Runtime {
+                fn seal_key(
+                    slot: u64,
+                    authority_index: u32,
+                ) -> Option<sp_consensus_pq_seal::AuthorityId> {
+                    // A block whose slot ends the current epoch rotates the session in its own
+                    // `on_initialize`, so it is authored by the next set.
+                    let next = u64::from(pallet_babe::GenesisSlot::<Runtime>::get()) != 0
+                        && slot
+                            >= u64::from(Babe::current_epoch_start())
+                                .saturating_add(EpochDuration::get());
+                    PqSeal::seal_key(authority_index, next)
+                }
+
+                fn seal_required() -> bool {
+                    pallet_pq_seal::SealRequired::<Runtime>::get()
+                }
+            }
+
             impl sp_consensus_babe::BabeApi<Block> for Runtime {
                 fn configuration() -> sp_consensus_babe::BabeConfiguration {
                     let epoch_config = Babe::epoch_config().unwrap_or(BABE_GENESIS_EPOCH_CONFIG);
@@ -1283,9 +1326,15 @@ macro_rules! runtime_apis {
                 ) -> Option<sp_consensus_babe::OpaqueKeyOwnershipProof> {
                     use codec::Encode;
 
-                    Historical::prove((sp_consensus_babe::KEY_TYPE, authority_id))
-                        .map(|p| p.encode())
-                        .map(sp_consensus_babe::OpaqueKeyOwnershipProof::new)
+                    let validator = Session::validators().into_iter().find(|v| {
+                        Session::load_keys(v).map_or(false, |keys| keys.babe == authority_id)
+                    })?;
+                    let pq_key = Session::load_keys(&validator)?.pq_seal;
+                    pallet_pq_seal::equivocation::PqKeyOwnerProofSystem::<Historical>::prove_with_pq(
+                        authority_id,
+                        pq_key,
+                    )
+                    .map(|p| sp_consensus_babe::OpaqueKeyOwnershipProof::new(p.encode()))
                 }
 
                 fn submit_report_equivocation_unsigned_extrinsic(

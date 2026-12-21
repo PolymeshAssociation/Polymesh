@@ -81,9 +81,10 @@ fn local_chain_spec(code: &[u8]) -> ChainSpec {
         get_authority_keys_from_seed("Alice", false),
         get_authority_keys_from_seed("Bob", false),
         get_authority_keys_from_seed("Charlie", false),
+        get_authority_keys_from_seed("Dave", false),
     ];
 
-    let other_funded_accounts = vec![seeded_acc_id("Dave"), seeded_acc_id("Eve")];
+    let other_funded_accounts = vec![seeded_acc_id("Eve")];
 
     let root_key = seeded_acc_id("Alice");
 
@@ -260,6 +261,7 @@ pub(crate) fn session_keys(
                 im_online: initial_auth.4.clone(),
                 authority_discovery: initial_auth.5.clone(),
                 beefy: initial_auth.6.clone(),
+                pq_seal: initial_auth.7.clone(),
             },
         ))
     }
