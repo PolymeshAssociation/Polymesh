@@ -69,7 +69,7 @@ mod settlement_controller_tests {
     async fn instruction_status(
         tester: &PolymeshTester,
         inst_id: InstructionId,
-    ) -> Result<InstructionStatus> {
+    ) -> Result<InstructionStatus<u32>> {
         Ok(tester
             .api
             .query()
