@@ -919,6 +919,37 @@ benchmarks! {
         .unwrap()
     }
 
+    base_reject_instruction_as_controller {
+        // The controlled asset must be in the instruction, so there's at least one fungible leg.
+        let f in 1..T::MaxNumberOfFungibleAssets::get();
+        let n in 0..T::MaxNumberOfNFTs::get();
+        let o in 0..T::MaxNumberOfOffChainAssets::get();
+
+        let m = T::MaxInstructionMediators::get();
+
+        let alice = UserBuilder::<T>::default().generate_did().build("Alice");
+        let bob = UserBuilder::<T>::default().generate_did().build("Bob");
+        let settlement_type = SettlementType::SettleManual(0u32.into());
+        let venue_id = create_venue_::<T>(alice.did(), vec![alice.account(), bob.account()]);
+
+        let inst_id = InstructionId(1);
+        // Alice is the owner of all assets, which makes her a full agent.
+        let parameters = setup_execute_instruction::<T>(&alice, &bob, settlement_type, venue_id, f, n, o, m, false, false);
+        let asset_id = *parameters.legs.iter().find_map(|leg| leg.asset_id()).unwrap();
+    }: {
+        Pallet::<T>::base_reject_instruction_as_controller(
+            alice.origin.into(),
+            inst_id,
+            asset_id,
+            Some(AssetCount::new(f, n, o)),
+            &mut WeightMeter::max_limit_no_minimum()
+        )
+        .unwrap()
+    }
+    verify {
+        assert!(matches!(InstructionStatuses::<T>::get(inst_id), InstructionStatus::Rejected(_)));
+    }
+
     lock_instruction_extrinsic {
         let f in 0..T::MaxNumberOfFungibleAssets::get();
         let n in 0..T::MaxNumberOfNFTs::get();

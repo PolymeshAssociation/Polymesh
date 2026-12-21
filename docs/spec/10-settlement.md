@@ -117,6 +117,11 @@ holder, venue creator, mediator, or off-chain-leg party (`ensure_valid_caller` :
 LockedForExecution: **mediator only**, unless the lock period has expired — then any valid party
 (:2777-2794). Releases locks, cancels scheduled task, prunes, sets `Rejected(block)`.
 
+`reject_instruction_as_controller(28)` → `base_reject_instruction_as_controller`: a permissioned
+external agent of `asset_id` (`ExternalAgents::ensure_perms`) can reject any Pending, Failed or
+LockedForExecution instruction with a leg that moves that asset (`AssetNotInInstruction`
+otherwise). It doesn't need to be a party, and the lock period doesn't restrict it.
+
 ### Execution
 
 - Scheduled: `execute_scheduled_instruction(14)` — **root only** (:1196), dispatched by the
@@ -204,7 +209,8 @@ counterpart settles), by freezing validation outcomes at lock time.
 - Relock protections: relock over a live lock only after `MaximumLockPeriod + RelockCooldown`
   (:3402-3413); after explicit unlock, `RelockCooldown` applies (:3414-3421); total relocks ≤
   `MaxRelockCount` (:3426-3435).
-- Reject-while-locked: mediator only within the lock window; anyone valid after expiry
+- Reject-while-locked: mediator, or an asset controller through
+  `reject_instruction_as_controller(28)`, within the lock window; anyone valid after expiry
   (:2777-2794).
 
 ## 7. Invariants & review checklist

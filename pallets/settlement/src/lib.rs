@@ -38,6 +38,7 @@
 //! - `add_instruction` - Adds a new instruction.
 //! - `affirm_instruction` - Affirms an existing instruction.
 //! - `reject_instruction` - Rejects an existing instruction.
+//! - `reject_instruction_as_controller` - Rejects an existing instruction as an agent of one of its assets.
 //! - `set_venue_filtering` - Enables or disabled venue filtering for a token.
 //! - `allow_venues` - Allows additional venues to create instructions involving an asset.
 //! - `disallow_venues` - Revokes permission given to venues for creating instructions involving a particular asset.
@@ -235,6 +236,7 @@ pub mod pallet {
         fn add_and_affirm_with_mediators(f: u32, n: u32, o: u32, m: u32) -> Weight;
         fn affirm_instruction_as_mediator() -> Weight;
         fn base_reject_instruction(f: u32, n: u32, o: u32) -> Weight;
+        fn base_reject_instruction_as_controller(f: u32, n: u32, o: u32) -> Weight;
         fn lock_instruction_extrinsic(f: u32, n: u32, o: u32) -> Weight;
         fn execute_locked_instruction(f: u32, n: u32, o: u32) -> Weight;
         fn execute_manual_instruction_paused(f: u32, n: u32, o: u32) -> Weight;
@@ -399,6 +401,20 @@ pub mod pallet {
             );
 
             let min_weight = Self::base_reject_instruction(0, 0, 1);
+
+            input_weight.max(min_weight)
+        }
+
+        fn reject_instruction_as_controller(inst_asset_count: Option<AssetCount>) -> Weight {
+            let inst_asset_count = inst_asset_count.unwrap_or(AssetCount::new(10, 100, 10));
+
+            let input_weight = Self::base_reject_instruction_as_controller(
+                inst_asset_count.fungible(),
+                inst_asset_count.non_fungible(),
+                inst_asset_count.off_chain(),
+            );
+
+            let min_weight = Self::base_reject_instruction_as_controller(1, 0, 0);
 
             input_weight.max(min_weight)
         }
@@ -608,6 +624,8 @@ pub mod pallet {
         EmptyAffirmation,
         /// An instruction must have at least one leg.
         InstructionHasNoLegs,
+        /// The given asset is not part of any leg in the instruction.
+        AssetNotInInstruction,
     }
 
     const STORAGE_VERSION: StorageVersion = StorageVersion::new(4);
@@ -1562,6 +1580,43 @@ pub mod pallet {
         #[pallet::weight(<T as Config>::WeightInfo::unlock_instruction())]
         pub fn unlock_instruction(origin: OriginFor<T>, inst_id: InstructionId) -> DispatchResult {
             Self::base_unlock_instruction(origin, inst_id)
+        }
+
+        /// Rejects an existing instruction - should only be called by a controller of `asset_id`, otherwise it will fail.
+        ///
+        /// A controller is an external agent of the asset that is permissioned to call this extrinsic. A controller
+        /// can also reject an instruction that is in `LockedForExecution` status, even within the locking period.
+        ///
+        /// # Arguments
+        /// * `origin` - a signer that has permissions to act as an agent of `asset_id`.
+        /// * `instruction_id` - the [`InstructionId`] of the instruction being rejected.
+        /// * `asset_id` - the [`AssetId`] controlled by the caller. It must be in at least one leg of the instruction.
+        /// * `number_of_assets` - an optional [`AssetCount`] that will be used for a precise fee estimation before executing the extrinsic.
+        ///
+        /// Note: calling the rpc method `get_execute_instruction_info` returns an instance of [`ExecuteInstructionInfo`], which contain the asset count.
+        ///
+        /// # Permissions
+        /// * Asset
+        #[pallet::weight(<T as Config>::WeightInfo::reject_instruction_as_controller(*number_of_assets))]
+        #[pallet::call_index(28)]
+        pub fn reject_instruction_as_controller(
+            origin: OriginFor<T>,
+            instruction_id: InstructionId,
+            asset_id: AssetId,
+            number_of_assets: Option<AssetCount>,
+        ) -> DispatchResultWithPostInfo {
+            let mut weight_meter = Self::ensure_valid_weight_meter(
+                <T as Config>::WeightInfo::base_reject_instruction_as_controller(1, 0, 0),
+                <T as Config>::WeightInfo::reject_instruction_as_controller(number_of_assets),
+            )?;
+
+            Self::base_reject_instruction_as_controller(
+                origin,
+                instruction_id,
+                asset_id,
+                number_of_assets,
+                &mut weight_meter,
+            )
         }
     }
 }
@@ -2795,12 +2850,8 @@ impl<T: Config> Pallet<T> {
             }
         };
 
-        let inst_legs: Vec<_> = InstructionLegs::<T>::iter_prefix(&inst_id).collect();
-        let inst_asset_count = AssetCount::from_legs(&inst_legs);
-
-        if let Some(input_asset_count) = input_asset_count {
-            Self::ensure_valid_cost(&inst_asset_count, &input_asset_count)?;
-        }
+        let (inst_legs, inst_asset_count) =
+            Self::legs_within_asset_count(&inst_id, input_asset_count)?;
 
         Self::check_accrue(
             weight_meter,
@@ -2848,16 +2899,89 @@ impl<T: Config> Pallet<T> {
             }
         }
 
-        Self::release_locks(&inst_id, &inst_legs)?;
-        Self::prune_instruction(&inst_id, &inst_legs)?;
+        Self::unverified_reject_instruction(caller_did, inst_id, &inst_legs)?;
+
+        Ok(PostDispatchInfo::from(Some(weight_meter.consumed())))
+    }
+
+    /// Rejects the instruction if the caller is a permissioned agent of `asset_id` and the asset is in one of the legs.
+    fn base_reject_instruction_as_controller(
+        origin: OriginFor<T>,
+        inst_id: InstructionId,
+        asset_id: AssetId,
+        input_asset_count: Option<AssetCount>,
+        weight_meter: &mut WeightMeter,
+    ) -> DispatchResultWithPostInfo {
+        let caller_did = <ExternalAgents<T>>::ensure_perms(origin, &asset_id)?;
+
+        let (inst_legs, inst_asset_count) =
+            Self::legs_within_asset_count(&inst_id, input_asset_count)?;
+
+        Self::check_accrue(
+            weight_meter,
+            <T as Config>::WeightInfo::base_reject_instruction_as_controller(
+                inst_asset_count.fungible(),
+                inst_asset_count.non_fungible(),
+                inst_asset_count.off_chain(),
+            ),
+        )?;
+
+        match InstructionStatuses::<T>::get(inst_id) {
+            InstructionStatus::Unknown
+            | InstructionStatus::Rejected(_)
+            | InstructionStatus::Success(_) => {
+                return Err(Error::<T>::InvalidInstructionStatusForRejection.into());
+            }
+            InstructionStatus::Pending
+            | InstructionStatus::Failed
+            | InstructionStatus::LockedForExecution => {}
+        }
+
+        ensure!(
+            inst_legs
+                .iter()
+                .any(|(_, leg)| leg.asset_id() == Some(&asset_id)),
+            Error::<T>::AssetNotInInstruction
+        );
+
+        Self::unverified_reject_instruction(caller_did, inst_id, &inst_legs)?;
+
+        Ok(PostDispatchInfo::from(Some(weight_meter.consumed())))
+    }
+
+    /// Returns all legs of the instruction and their [`AssetCount`].
+    /// Fails if the number of assets exceeds `input_asset_count`.
+    fn legs_within_asset_count(
+        inst_id: &InstructionId,
+        input_asset_count: Option<AssetCount>,
+    ) -> Result<(Vec<(LegId, Leg)>, AssetCount), DispatchError> {
+        let inst_legs: Vec<_> = InstructionLegs::<T>::iter_prefix(inst_id).collect();
+        let inst_asset_count = AssetCount::from_legs(&inst_legs);
+
+        if let Some(input_asset_count) = input_asset_count {
+            Self::ensure_valid_cost(&inst_asset_count, &input_asset_count)?;
+        }
+
+        Ok((inst_legs, inst_asset_count))
+    }
+
+    /// Releases all locks, prunes the instruction and sets its status to `Rejected`.
+    ///
+    /// Note: the caller's permission and the instruction's status must be verified before calling this function.
+    fn unverified_reject_instruction(
+        caller_did: IdentityId,
+        inst_id: InstructionId,
+        inst_legs: &[(LegId, Leg)],
+    ) -> DispatchResult {
+        Self::release_locks(&inst_id, inst_legs)?;
+        Self::prune_instruction(&inst_id, inst_legs)?;
         InstructionStatuses::<T>::insert(
             inst_id,
             InstructionStatus::Rejected(System::<T>::block_number()),
         );
 
         Self::deposit_event(Event::InstructionRejected(caller_did, inst_id));
-
-        Ok(PostDispatchInfo::from(Some(weight_meter.consumed())))
+        Ok(())
     }
 
     /// Returns `Ok` if the number of fungible, nonfungible and offchain assets is under the input given by the user.
