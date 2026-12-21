@@ -3977,6 +3977,103 @@ fn expired_affirmation_execution() {
 }
 
 #[test]
+fn mediator_reaffirmation_does_not_reschedule() {
+    ExtBuilder::default().build().execute_with(|| {
+        let bob = User::new(Sr25519Keyring::Bob);
+        let alice = User::new(Sr25519Keyring::Alice);
+        let charlie = User::new(Sr25519Keyring::Charlie);
+        let id = InstructionId(0);
+        let is_scheduled =
+            || pallet_scheduler::Lookup::<TestStorage>::contains_key(id.execution_name());
+
+        let (asset_id, venue_id) = create_and_issue_sample_asset_with_venue(&alice);
+
+        let legs: Vec<Leg> = vec![Leg::Fungible {
+            sender: PortfolioId::default_portfolio(alice.did).into(),
+            receiver: PortfolioId::default_portfolio(bob.did).into(),
+            asset_id,
+            amount: 1,
+        }];
+        assert_ok!(Settlement::add_instruction_with_mediators(
+            alice.origin(),
+            venue_id,
+            SettlementType::SettleOnAffirmation,
+            None,
+            None,
+            legs,
+            None,
+            BTreeSet::from([charlie.did]).try_into().unwrap()
+        ));
+        assert_ok!(Settlement::affirm_instruction(
+            alice.origin(),
+            id,
+            default_asset_holder_set(alice.did),
+        ));
+        assert!(!is_scheduled());
+
+        // The last pending affirmation schedules the instruction
+        assert_ok!(Settlement::affirm_instruction_as_mediator(
+            charlie.origin(),
+            id,
+            None
+        ));
+        assert!(is_scheduled());
+
+        // The expiry can be updated while the execution is scheduled
+        let expiry = Some(Timestamp::get() + 10);
+        assert_ok!(Settlement::affirm_instruction_as_mediator(
+            charlie.origin(),
+            id,
+            expiry
+        ));
+        assert_eq!(
+            InstructionMediatorsAffirmations::<TestStorage>::get(id, charlie.did),
+            MediatorAffirmationStatus::Affirmed { expiry }
+        );
+        assert!(is_scheduled());
+
+        // The execution fails since the venue is not in the allow list
+        assert_ok!(Settlement::set_venue_filtering(
+            alice.origin(),
+            asset_id,
+            true
+        ));
+        next_block();
+        assert_instruction_status(id, InstructionStatus::Failed);
+        assert!(!is_scheduled());
+
+        // Reaffirming a failed instruction must not schedule it again
+        assert_ok!(Settlement::affirm_instruction_as_mediator(
+            charlie.origin(),
+            id,
+            None
+        ));
+        assert_eq!(
+            InstructionMediatorsAffirmations::<TestStorage>::get(id, charlie.did),
+            MediatorAffirmationStatus::Affirmed { expiry: None }
+        );
+        assert!(!is_scheduled());
+
+        // The instruction can still be manually executed
+        assert_ok!(Settlement::set_venue_filtering(
+            alice.origin(),
+            asset_id,
+            false
+        ));
+        assert_ok!(Settlement::execute_manual_instruction(
+            alice.origin(),
+            id,
+            None,
+            1,
+            0,
+            0,
+            None
+        ));
+        assert_instruction_status(id, InstructionStatus::Success(System::block_number()));
+    });
+}
+
+#[test]
 fn reject_instruction_as_mediator() {
     ExtBuilder::default().build().execute_with(|| {
         let bob = User::new(Sr25519Keyring::Bob);
@@ -4409,26 +4506,8 @@ fn prune_cancels_scheduled_execution() {
         let alice = User::new(Sr25519Keyring::Alice);
         let bob = User::new(Sr25519Keyring::Bob);
         let charlie = User::new(Sr25519Keyring::Charlie);
-        let dave = User::new(Sr25519Keyring::Dave);
         let (asset_id, venue_counter) = create_and_issue_sample_asset_with_venue(&alice);
         let amount = 100u128;
-
-        // Receiver lacks the required claim, so the scheduled execution fails.
-        assert_ok!(ComplianceManager::add_compliance_requirement(
-            alice.origin(),
-            asset_id,
-            Default::default(),
-            vec![Condition {
-                condition_type: ConditionType::IsPresent(Claim::Jurisdiction(
-                    CountryCode::BR,
-                    Scope::Identity(bob.did)
-                )),
-                issuers: vec![TrustedIssuer {
-                    issuer: dave.did,
-                    trusted_for: TrustedFor::Specific(vec![ClaimType::Jurisdiction])
-                }]
-            }],
-        ));
 
         let instruction_id = InstructionCounter::<TestStorage>::get();
         assert_ok!(Settlement::add_and_affirm_with_mediators(
@@ -4452,40 +4531,29 @@ fn prune_cancels_scheduled_execution() {
             instruction_id,
             None
         ));
-        next_block();
-        assert_instruction_status(instruction_id, InstructionStatus::Failed);
 
-        // The mediator re-affirms, which re-queues the execution for the next block.
-        assert_ok!(Settlement::affirm_instruction_as_mediator(
-            charlie.origin(),
-            instruction_id,
-            None
-        ));
+        // All affirmations have been received, which queues the execution for the next block.
         let execution_block = System::block_number() + 1;
         assert_eq!(
             scheduler::Agenda::<TestStorage>::get(execution_block).len(),
             1
         );
 
-        // Fix compliance and execute manually: the queued execution is cancelled.
-        assert_ok!(ComplianceManager::reset_asset_compliance(
-            alice.origin(),
-            asset_id
-        ));
-        assert_ok!(Settlement::execute_manual_instruction(
+        // Rejecting prunes the instruction: the queued execution is cancelled.
+        let initial_balance = BalanceOf::<TestStorage>::get(&asset_id, bob.did);
+        assert_ok!(Settlement::reject_instruction(
             alice.origin(),
             instruction_id,
-            Some(PortfolioId::default_portfolio(alice.did).into()),
-            1,
-            0,
-            0,
-            None
+            PortfolioId::default_portfolio(alice.did).into(),
         ));
-        let success_block = System::block_number();
+        let reject_block = System::block_number();
         assert!(scheduler::Agenda::<TestStorage>::get(execution_block).is_empty());
 
         next_block();
-        assert_instruction_status(instruction_id, InstructionStatus::Success(success_block));
-        assert_eq!(BalanceOf::<TestStorage>::get(&asset_id, bob.did), amount);
+        assert_instruction_status(instruction_id, InstructionStatus::Rejected(reject_block));
+        assert_eq!(
+            BalanceOf::<TestStorage>::get(&asset_id, bob.did),
+            initial_balance
+        );
     });
 }

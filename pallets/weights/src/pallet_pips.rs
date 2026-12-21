@@ -125,9 +125,12 @@ impl pallet_pips::WeightInfo for SubstrateWeight {
     // Proof: `Pips::Proposals` (`max_values`: None, `max_size`: None, mode: `Measured`)
     // Storage: `Pips::ProposalStates` (r:0 w:1)
     // Proof: `Pips::ProposalStates` (`max_values`: None, `max_size`: Some(13), added: 2488, mode: `MaxEncodedLen`)
-    fn propose_from_community() -> Weight {
+    /// The range of component `b` is `[0, 7000000]`.
+    fn propose_from_community(b: u32) -> Weight {
         // Minimum execution time: 130_729 nanoseconds.
         Weight::from_parts(140_949_000, 0)
+            // Per-byte cost of encoding, hashing and storing the proposal.
+            .saturating_add(Weight::from_parts(2_208, 0).saturating_mul(b.into()))
             .saturating_add(DbWeight::get().reads(16))
             .saturating_add(DbWeight::get().writes(14))
     }

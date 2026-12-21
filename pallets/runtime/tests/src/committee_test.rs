@@ -313,6 +313,58 @@ fn changing_vote_threshold_works() {
         .execute_with(changing_vote_threshold_works_we);
 }
 
+#[test]
+fn set_vote_threshold_rejects_invalid_proportions() {
+    ExtBuilder::default().build().execute_with(|| {
+        for (n, d) in [(0, 1), (0, 0), (1, 0), (2, 1)] {
+            assert_noop!(
+                Committee::set_vote_threshold(gc_vmo(), n, d),
+                committee::Error::<TestStorage, committee::Instance1>::InvalidProportion
+            );
+        }
+        assert_ok!(Committee::set_vote_threshold(gc_vmo(), 1, 1));
+        assert_ok!(Committee::set_vote_threshold(
+            gc_vmo(),
+            u32::MAX - 1,
+            u32::MAX
+        ));
+        assert_eq!(
+            VoteThreshold::<TestStorage, committee::Instance1>::get(),
+            (u32::MAX - 1, u32::MAX)
+        );
+    });
+}
+
+#[test]
+fn large_vote_threshold_does_not_overflow() {
+    ExtBuilder::default()
+        .governance_committee_vote_threshold((u32::MAX - 1, u32::MAX))
+        .build()
+        .execute_with(|| {
+            let alice_signer = Origin::signed(Sr25519Keyring::Alice.to_account_id());
+            let alice_did = register_keyring_account(Sr25519Keyring::Alice).unwrap();
+            let bob_signer = Origin::signed(Sr25519Keyring::Bob.to_account_id());
+            let bob_did = register_keyring_account(Sr25519Keyring::Bob).unwrap();
+            set_members(vec![alice_did, bob_did]);
+
+            let call = Box::new(RuntimeCall::PolymeshCommittee(
+                pallet_committee::Call::set_vote_threshold { n: 1, d: 2 },
+            ));
+            // One aye out of two seats is below the threshold.
+            assert_ok!(Committee::vote_or_propose(alice_signer, true, call.clone()));
+            assert_eq!(
+                VoteThreshold::<TestStorage, committee::Instance1>::get(),
+                (u32::MAX - 1, u32::MAX)
+            );
+            // Two ayes out of two seats meet it.
+            assert_ok!(Committee::vote_or_propose(bob_signer, true, call));
+            assert_eq!(
+                VoteThreshold::<TestStorage, committee::Instance1>::get(),
+                (1, 2)
+            );
+        });
+}
+
 /// Constructs an origin for the governance council voting majority.
 pub fn gc_vmo() -> Origin {
     pallet_committee::Origin::<TestStorage, committee::Instance1>::Endorsed(<_>::default()).into()

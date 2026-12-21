@@ -801,15 +801,17 @@ impl pallet_asset::WeightInfo for SubstrateWeight {
     // Proof: `Asset::UniqueTickerRegistration` (`max_values`: None, `max_size`: Some(69), added: 2544, mode: `MaxEncodedLen`)
     // Storage: `Asset::TickerAssetId` (r:1 w:1)
     // Proof: `Asset::TickerAssetId` (`max_values`: None, `max_size`: Some(44), added: 2519, mode: `MaxEncodedLen`)
-    // Storage: `Asset::TickersOwnedByUser` (r:0 w:1)
-    // Proof: `Asset::TickersOwnedByUser` (`max_values`: None, `max_size`: Some(61), added: 2536, mode: `MaxEncodedLen`)
+    // Storage: `Asset::TickerConfig` (r:1 w:0)
+    // Proof: `Asset::TickerConfig` (`max_values`: Some(1), `max_size`: Some(10), added: 505, mode: `MaxEncodedLen`)
+    // Storage: `Timestamp::Now` (r:1 w:0)
+    // Proof: `Timestamp::Now` (`max_values`: Some(1), `max_size`: Some(8), added: 503, mode: `MaxEncodedLen`)
     // Storage: `Asset::AssetIdTicker` (r:0 w:1)
     // Proof: `Asset::AssetIdTicker` (`max_values`: None, `max_size`: Some(44), added: 2519, mode: `MaxEncodedLen`)
     fn unlink_ticker_from_asset_id() -> Weight {
         // Minimum execution time: 47_269 nanoseconds.
         Weight::from_parts(51_060_000, 0)
-            .saturating_add(DbWeight::get().reads(6))
-            .saturating_add(DbWeight::get().writes(4))
+            .saturating_add(DbWeight::get().reads(8))
+            .saturating_add(DbWeight::get().writes(3))
     }
     // Storage: `Asset::AssetMetadataGlobalNameToKey` (r:1 w:0)
     // Proof: `Asset::AssetMetadataGlobalNameToKey` (`max_values`: None, `max_size`: None, mode: `Measured`)

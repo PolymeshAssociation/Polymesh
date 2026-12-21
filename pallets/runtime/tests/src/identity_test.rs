@@ -534,7 +534,84 @@ fn do_join_identity_as_key_with_perm_test() {
         let data = AuthorizationData::JoinIdentity(perms);
         let auth_id = Identity::add_auth(alice.did, bob.signatory_acc(), data, None).unwrap();
         Identity::join_identity_as_key(bob.origin(), auth_id)
+            .map(|_| ())
+            .map_err(|e| e.error)
     })
+}
+
+#[test]
+fn auth_permissions_cost_in_weight() {
+    ExtBuilder::default()
+        .monied(true)
+        .build()
+        .execute_with(&do_auth_permissions_cost_in_weight);
+}
+
+fn do_auth_permissions_cost_in_weight() {
+    use frame_support::dispatch::GetDispatchInfo;
+    use pallet_identity::WeightInfo as _;
+    type W = <TestStorage as IdentityConfig>::WeightInfo;
+
+    let alice = User::new(Sr25519Keyring::Alice);
+    let perms = Permissions::from_pallet_permissions(vec![PalletPermissions::entire_pallet(
+        "identity".into(),
+    )]);
+    let perms_cost = W::permissions_cost_perms(&perms);
+    assert!(perms_cost.all_lte(W::permissions_cost_max()));
+
+    // Pre-dispatch weights cover the worst-case permissions stored in the authorization.
+    let join_call = pallet_identity::Call::<TestStorage>::join_identity_as_key { auth_id: 0 };
+    assert_eq!(
+        join_call.get_dispatch_info().call_weight,
+        W::join_identity_as_key().saturating_add(W::permissions_cost_max())
+    );
+    let rotate_call =
+        pallet_identity::Call::<TestStorage>::rotate_primary_key_to_secondary { auth_id: 0 };
+    assert_eq!(
+        rotate_call.get_dispatch_info().call_weight,
+        W::rotate_primary_key_to_secondary().saturating_add(W::permissions_cost_max())
+    );
+
+    // `cdd_register_did` weight includes the permissions of the secondary keys.
+    let sk = SecondaryKey::new(Sr25519Keyring::Dave.to_account_id(), perms.clone());
+    #[allow(deprecated)]
+    let cdd_call = pallet_identity::Call::<TestStorage>::cdd_register_did {
+        target_account: Sr25519Keyring::Eve.to_account_id(),
+        secondary_keys: vec![sk],
+    };
+    assert_eq!(
+        cdd_call.get_dispatch_info().call_weight,
+        W::cdd_register_did(1).saturating_add(perms_cost)
+    );
+
+    // Post-dispatch weight reflects the actual permissions in the authorization.
+    let bob = User::new_with(alice.did, Sr25519Keyring::Bob);
+    let auth_id = Identity::add_auth(
+        alice.did,
+        bob.signatory_acc(),
+        AuthorizationData::JoinIdentity(perms.clone()),
+        None,
+    )
+    .unwrap();
+    let post_info = Identity::join_identity_as_key(bob.origin(), auth_id).unwrap();
+    assert_eq!(
+        post_info.actual_weight,
+        Some(W::join_identity_as_key().saturating_add(perms_cost))
+    );
+
+    let charlie = User::new_with(alice.did, Sr25519Keyring::Charlie);
+    let auth_id = Identity::add_auth(
+        alice.did,
+        charlie.signatory_acc(),
+        AuthorizationData::RotatePrimaryKeyToSecondary(perms),
+        None,
+    )
+    .unwrap();
+    let post_info = Identity::rotate_primary_key_to_secondary(charlie.origin(), auth_id).unwrap();
+    assert_eq!(
+        post_info.actual_weight,
+        Some(W::rotate_primary_key_to_secondary().saturating_add(perms_cost))
+    );
 }
 
 #[test]

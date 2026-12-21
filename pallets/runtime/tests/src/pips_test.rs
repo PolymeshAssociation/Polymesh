@@ -1709,6 +1709,29 @@ fn snapshot_works() {
 }
 
 #[test]
+fn propose_weight_scales_with_proposal_len() {
+    use frame_support::dispatch::GetDispatchInfo;
+
+    let small = Box::new(RuntimeCall::System(frame_system::Call::remark {
+        remark: vec![0; 10],
+    }));
+    let large = Box::new(RuntimeCall::System(frame_system::Call::remark {
+        remark: vec![0; 1_000_000],
+    }));
+    let weight = |proposal| {
+        pallet_pips::Call::<TestStorage>::propose {
+            proposal,
+            deposit: 0,
+            url: None,
+            description: None,
+        }
+        .get_dispatch_info()
+        .call_weight
+    };
+    assert!(weight(large).ref_time() > weight(small).ref_time());
+}
+
+#[test]
 fn snapshot_weight_scales_with_queue_length() {
     ExtBuilder::default().monied(true).build().execute_with(|| {
         System::set_block_number(1);
