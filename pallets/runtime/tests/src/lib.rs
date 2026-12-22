@@ -32,6 +32,7 @@ mod portfolio;
 mod precompiles;
 mod protocol_fee;
 mod relayer_test;
+mod revive_migration;
 mod settlement_pallet;
 mod settlement_test;
 mod signed_extra;

@@ -828,8 +828,11 @@ macro_rules! misc_pallet_impls {
 
         impl pallet_migrations::Config for Runtime {
             type RuntimeEvent = RuntimeEvent;
+            // Revive v4 rewrites `DeletionQueue` entries from the old `TrieId` value into
+            // `DeletionQueueItem`; without it, `on_idle` stops at the first old entry forever.
+            // With `Deposit = ()` only that phase runs. Revive v3 is not needed (`AutoMap = false`).
             #[cfg(not(feature = "runtime-benchmarks"))]
-            type Migrations = ();
+            type Migrations = (pallet_revive::migrations::v4::Migration<Runtime>,);
             // Benchmarks need mocked migrations to guarantee that they succeed.
             #[cfg(feature = "runtime-benchmarks")]
             type Migrations = pallet_migrations::mock_helpers::MockedMigrations;
