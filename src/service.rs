@@ -183,7 +183,7 @@ type FullBeefyBlockImport<InnerBlockImport, R> = beefy::import::BeefyBlockImport
 >;
 
 /// The transaction pool type definition.
-pub type TransactionPool<R> = sc_transaction_pool::TransactionPoolHandle<Block, FullClient<R>>;
+pub type TransactionPool = sc_transaction_pool::TransactionPoolHandle<Block>;
 
 /// The minimum period of blocks on which justifications will be
 /// imported and generated.
@@ -286,7 +286,7 @@ pub fn new_partial<R>(
         FullBackend,
         FullSelectChain,
         sc_consensus::DefaultImportQueue<Block>,
-        sc_transaction_pool::TransactionPoolHandle<Block, FullClient<R>>,
+        sc_transaction_pool::TransactionPoolHandle<Block>,
         (
             impl Fn(sc_rpc::SubscriptionTaskExecutor) -> Result<jsonrpsee::RpcModule<()>, ServiceError>,
             (
@@ -347,16 +347,14 @@ where
 
     let select_chain = sc_consensus::LongestChain::new(backend.clone());
 
-    let transaction_pool = Arc::from(
-        sc_transaction_pool::Builder::new(
-            task_manager.spawn_essential_handle(),
-            client.clone(),
-            config.role.is_authority().into(),
-        )
-        .with_options(config.transaction_pool.clone())
-        .with_prometheus(config.prometheus_registry())
-        .build(),
-    );
+    let transaction_pool = sc_transaction_pool::Builder::new(
+        task_manager.spawn_essential_handle(),
+        client.clone(),
+        config.role.is_authority().into(),
+    )
+    .with_options(config.transaction_pool.clone())
+    .with_prometheus(config.prometheus_registry())
+    .build();
 
     let (grandpa_block_import, grandpa_link) = grandpa::block_import(
         client.clone(),
@@ -491,7 +489,7 @@ where
     /// The syncing service of the node.
     pub sync: Arc<SyncingService<Block>>,
     /// The transaction pool of the node.
-    pub transaction_pool: Arc<TransactionPoolHandle<Block, FullClient<R>>>,
+    pub transaction_pool: Arc<TransactionPoolHandle<Block>>,
     /// The rpc handlers of the node.
     pub rpc_handlers: RpcHandlers,
 }
@@ -608,7 +606,7 @@ where
         Vec::default(),
     ));
 
-    let (network, system_rpc_tx, tx_handler_controller, sync_service) =
+    let (network, system_rpc_tx, tx_handler_controller, sync_service, _bitswap_handle) =
         sc_service::build_network(sc_service::BuildNetworkParams {
             config: &config,
             net_config,
@@ -621,6 +619,7 @@ where
             warp_sync_config: Some(WarpSyncConfig::WithProvider(warp_sync)),
             block_relay: None,
             metrics,
+            gap_sync_body_policy: None,
         })?;
 
     let net_config_path = config.network.net_config_path.clone();

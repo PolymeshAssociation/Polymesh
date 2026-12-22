@@ -32,7 +32,7 @@ use sp_runtime::DispatchError;
 use pallet_revive::precompiles::alloy::primitives::{Address, IntoLogData, U256};
 use pallet_revive::precompiles::alloy::sol_types::Revert;
 use pallet_revive::precompiles::{AddressMapper, Error, Ext, RuntimeCosts, H256};
-use pallet_revive::{DispatchRuntimeCall, ExecOrigin, H160};
+use pallet_revive::{ContractLogTopics, DispatchRuntimeCall, ExecOrigin, H160};
 
 use polymesh_precompiles::IPolymeshRuntime;
 use polymesh_primitives::agent::{AGId, AgentGroup};
@@ -365,12 +365,14 @@ impl<T: Config> Common<T> {
     pub fn deposit_event(env: &mut impl Ext<T = T>, event: impl IntoLogData) -> Result<(), Error> {
         let (topics, data) = event.into_log_data().split();
         let topics = topics.into_iter().map(|v| H256(v.0)).collect::<Vec<_>>();
+        let topics = ContractLogTopics::try_from(topics)
+            .map_err(|_| DispatchError::from(pallet_revive::Error::<T>::TooManyTopics))?;
         env.frame_meter_mut()
             .charge_weight_token(RuntimeCosts::DepositEvent {
                 num_topic: topics.len() as u32,
                 len: data.len() as u32,
             })?;
-        env.deposit_event(topics, data.to_vec());
+        env.deposit_event(topics, data.to_vec())?;
         Ok(())
     }
 

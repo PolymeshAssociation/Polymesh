@@ -54,9 +54,6 @@ pub enum Subcommand {
     /// Sign a message, with a given (secret) key.
     Sign(sc_cli::SignCmd),
 
-    /// Build a chain specification.
-    BuildSpec(sc_cli::BuildSpecCmd),
-
     /// Export the chain specification.
     ExportChainSpec(sc_cli::ExportChainSpecCmd),
 

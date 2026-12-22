@@ -1,15 +1,10 @@
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 
-#[cfg(feature = "migration-dry-run")]
-use frame_support::traits::OnRuntimeUpgrade;
-#[cfg(any(feature = "std", test))]
-pub use sp_runtime::BuildStorage;
-#[cfg(feature = "std")]
-use sp_version::NativeVersion;
-
 use codec::Encode;
 use core::convert::TryFrom;
 use frame_support::parameter_types;
+#[cfg(feature = "migration-dry-run")]
+use frame_support::traits::OnRuntimeUpgrade;
 use frame_support::traits::{ConstBool, KeyOwnerProofSystem};
 use frame_support::weights::Weight;
 pub use frame_support::StorageValue;
@@ -18,6 +13,8 @@ pub use frame_system::Call as SystemCall;
 use sp_runtime::curve::PiecewiseLinear;
 use sp_runtime::traits::{BlakeTwo256, Block as BlockT, NumberFor, StaticLookup, Verify};
 use sp_runtime::transaction_validity::TransactionPriority;
+#[cfg(any(feature = "std", test))]
+pub use sp_runtime::BuildStorage;
 use sp_runtime::{Cow, Perbill, Permill};
 use sp_std::prelude::*;
 use sp_version::RuntimeVersion;
