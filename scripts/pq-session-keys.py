@@ -93,21 +93,31 @@ def decode_session_keys(url, raw):
 
 def main():
     args = sys.argv[1:]
-    if not args:
+    if not args or ("--spec" in args) != ("--index" in args):
         sys.exit(__doc__)
     url = args[0]
-    spec_path = args[args.index("--spec") + 1] if "--spec" in args else None
-    index = int(args[args.index("--index") + 1]) if "--index" in args else None
+    spec = entry = None
+    if "--spec" in args:
+        try:
+            spec_path = args[args.index("--spec") + 1]
+            index = int(args[args.index("--index") + 1])
+        except (IndexError, ValueError):
+            sys.exit(__doc__)
+        with open(spec_path) as f:
+            spec = json.load(f)
+        genesis = spec["genesis"].get("runtimeGenesis", {})
+        genesis = genesis.get("patch") or genesis.get("config")
+        if genesis is None:
+            sys.exit("raw chain specs are not supported; pass the output of build-spec without --raw")
+        keys_list = genesis["session"]["keys"]
+        if not 0 <= index < len(keys_list):
+            sys.exit(f"--index {index} out of range (spec has {len(keys_list)} validators)")
+        entry = keys_list[index]
     raw = bytes.fromhex(rpc(url, "author_rotateKeys", [])[2:])
     keys = decode_session_keys(url, raw)
-    if spec_path is None:
+    if spec is None:
         print(json.dumps(keys, indent=2))
         return
-    with open(spec_path) as f:
-        spec = json.load(f)
-    genesis = spec["genesis"]["runtimeGenesis"]
-    genesis = genesis.get("patch") or genesis["config"]
-    entry = genesis["session"]["keys"][index]
     missing = set(entry[2]) - set(keys)
     if missing:
         sys.exit(f"node returned no key for: {', '.join(sorted(missing))}")

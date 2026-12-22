@@ -595,7 +595,7 @@ Success criteria, on both targets:
 
 ### 2.3 polkadot-sdk `pqc-consensus-new`
 
-One commit (`f0371509`) on top of `pqc-upstream` (`6255f11e`).
+Squashed commit (`f8d18a8a`) on top of `pqc-upstream` (`6255f11e`).
 
 | Crate | Adds | Features |
 |---|---|---|
@@ -617,9 +617,9 @@ Scripts in `substrate/bin/node/scripts/`: `pq-local-net.sh` (`-n`, `--no-pq-seal
 
 ### 2.4 Polymesh `pqc-consensus`
 
-Uncommitted, on `pqc-multisignature-poc`. Every polkadot-sdk dependency, including the four
+Commit `58e51310` on `pqc-consensus`. Every polkadot-sdk dependency, including the four
 `[patch.crates-io]` redirects (`sp-core`, `sp-io`, `sp-runtime`, `sp-crypto-hashing`), is a git
-dependency on branch `pqc-consensus-new`, locked at `f0371509`.
+dependency on branch `pqc-consensus-new`, locked at `f8d18a8a`.
 
 - **Runtimes** (develop, testnet, mainnet; shared config in `pallets/runtime/common`): `PqSeal` at
   pallet index 24 (genesis key `pqSeal`), `pq_seal` in `SessionKeys`, `PqSealApi`. ImOnline on
@@ -631,7 +631,6 @@ dependency on branch `pqc-consensus-new`, locked at `f0371509`.
   hybrid keys.
 - **Features.** Root `pq-hybrid`, `pq-fn-dsa`, `pq-attack` (§3.9). Each runtime crate and
   `pallets/runtime/tests` forward `pq-hybrid` and `pq-fn-dsa`.
-- **`pallets/utility`.** `CALL_ALIGN = 8192` (§3.9).
 - **Node.** `src/service.rs` wraps the proposer in `PqSealProposerFactory` and the BABE import in
   `PqSealBlockImport`. `src/chain_spec/common.rs` builds the `pqsl` and PQ ImOnline keys. Both
   `local` specs have 4 validators and `c = (1, 4)`.
@@ -839,14 +838,10 @@ evidence signed only with classical keys lets a CRQC slash honest validators. "P
   polkadot-sdk crate in Polymesh's `Cargo.lock` and points the four `[patch.crates-io]` redirects
   (`sp-core`, `sp-io`, `sp-runtime`, `sp-crypto-hashing`) at the same clone, so no crate is built
   from two sources. Cargo accepts a patch for a crate the git branch lacks, which is how the three
-  pq-seal crates resolve.
-- **`RuntimeCall` size.** `pallet_session::Call::set_keys` holds `SessionKeys` inline, so
-  `RuntimeCall` is 4,064 B by default (two 1,952 B ML-DSA keys), 6,016 B under `pq-hybrid` (plus the
-  1,984 B hybrid GRANDPA key) and 2,848 B under `pq-fn-dsa`. Polymesh's `pallet_utility` limit
-  (`CALL_ALIGN`, which also aligns the size behind `batched_calls_limit`) is 8,192 B, so the batch
-  limit is 1,365 calls (10,922 at the classical 1,024 B). Boxing `keys` in `set_keys` would avoid
-  this but touches about 97 SDK call sites. The ImOnline signature and `PqKeyOwnerProof::pq_key` are
-  boxed. The kitchensink's `call_size` test still fails at its own limit.
+  pq-seal crates resolve. The branch is read from the `sp-core` entry in `Cargo.toml`.
+- **`RuntimeCall` size.** `pallet_session::Call::set_keys` takes `Box<T::Keys>`, so the PQ session
+  keys do not enlarge `RuntimeCall`, `CALL_ALIGN` stays at 1,024 B and the kitchensink's
+  `call_size` test passes. The ImOnline signature and `PqKeyOwnerProof::pq_key` are boxed too.
 - **Key generation and insertion.** `key insert` cannot create ML-DSA or hybrid keys. To bootstrap
   a network, each validator's node generates its keys with `author_rotateKeys` (needs
   `--rpc-methods unsafe`), and `pq-session-keys.py` (both repos) decodes them with the
@@ -893,9 +888,7 @@ Tests not yet run:
   GRANDPA equivocation report verified in the runtime. On a local net, a node's own BABE
   equivocation detection (two nodes started with the same `--alice` keys) submits a report the
   runtime accepts.
-- Phase 4b: a `pallet-im-online` unit test with an ML-DSA mock key that rejects a corrupted heartbeat
-  signature in `validate_unsigned`. Heartbeats on Polymesh: a local-net run ends before a Polymesh
-  session does.
+- Phase 4b: heartbeats on Polymesh; a local-net run ends before a Polymesh session does.
 - Phase 5: a BABE equivocation report forged against an honest validator from its sr25519 key is
   rejected on a running chain.
 - Phase 6: N = 4 on the local chain; N = 16, 50, 100 in benches. Header size, session-change header
@@ -944,8 +937,13 @@ Polymesh and SDK checks:
   seal missing, PQ seal after the BABE seal), `RejectInPqMode`, `PqBabeEquivocationReportSystem`
   (distinct headers pass, replayed header with a re-signed BABE seal rejected, missing or forged
   seal rejected, pass-through outside PQ mode) and `PqKeyOwnerProofSystem::check_proof` (another
-  validator's `pq` proof and a session mismatch rejected). `pallet-im-online` 15 tests, none with PQ
-  keys; its benchmarks compile.
+  validator's `pq` proof and a session mismatch rejected). `pallet-im-online` 17 tests under
+  `ml-dsa-65` and under `fn-dsa-512`, including a heartbeat signed with the PQ key that
+  `validate_unsigned` accepts and rejects with one signature byte flipped; its benchmarks compile.
+  `pallet-grandpa` 27 classical tests, and under `pq-hybrid` and `pq-hybrid-fn-dsa` 5 hybrid
+  equivocation tests: a report with both halves valid is accepted; one with a flipped byte in the
+  ed25519 half, one in the PQ half, votes by two authorities, or two equal votes is rejected.
+  `pallet-session` 42 tests with `set_keys` taking `Box<T::Keys>`; kitchensink `call_size` passes.
 
 Polymesh local-net runs (`pq-hybrid` release build, `local` chain, 4 validators, `pqSeal.sealRequired
 = true` at genesis):
@@ -969,8 +967,8 @@ seeds): each validator's keys come from `author_rotateKeys` on a throwaway node,
 `local` spec with `pq-session-keys.py`; each keystore holds exactly the six (Polymesh) or seven
 (kitchensink, plus `mixn`) generated keys. Both chains seal every block (`pqsl` 3,316 B before the
 BABE seal) and finalize 2-3 blocks behind the head, with no seal errors in any log; on Polymesh all
-four authorities author. The Polymesh run used the build from `pqc-consensus-new` `f0371509`; the
-kitchensink binary predates that commit.
+four authorities author. The Polymesh run used the build from `pqc-consensus-new` `f0371509`,
+whose runtime code is the same as `f8d18a8a`; the kitchensink binary predates that commit.
 
 Local-net runs (kitchensink `pq-hybrid,fast-epochs`, 4 validators, 1-minute epochs):
 - Honest net: every block carries `[pqsl 3,309 B payload, BABE 64 B]` across epoch changes; primary
@@ -993,6 +991,8 @@ Local-net runs (kitchensink `pq-hybrid,fast-epochs`, 4 validators, 1-minute epoc
 | Decision | Why | Section |
 |---|---|---|
 | End state: fresh chain, live seal activation, GRANDPA live migration as a design only | The seal switches on with a flag on a running chain. GRANDPA's key type changes the encoding of its authority list, `ScheduledChange` digest, stored justifications and aux DB, so it cannot switch in place | §3.3, §3.4 |
+| Mainnet and testnet runtimes change without PQ features | `SessionKeys`, the ImOnline key type, the `PqSeal` pallet and BABE's `KeyOwnerProof` change in all three runtimes with no `spec_version` bump. Upgrading a deployed chain would fail to decode `Session::NextKeys` / `QueuedKeys`. This plan targets fresh chains only | §2.4 |
+| Weights not re-benchmarked | ImOnline heartbeat, GRANDPA and BABE `report_equivocation` weights still come from classical benchmarks. Re-benchmark once `pallet_grandpa` benchmarks compile under hybrid keys | §2.4, §4 |
 | PQ seal beside BABE's seal, not a PQ BABE key or Aura | BABE's key is also its VRF key and there is no standard PQ VRF; Aura means a consensus-engine migration. The extra seal leaves BABE untouched | §0.4, §3.3 |
 | BABE keeps its sr25519 VRF, `c = (1, 4)` | The VRF output is unique per key, so a CRQC wins no extra slots. Primary slots off would make the schedule public to everyone and block nothing more | §0.5, §3.2 |
 | GRANDPA hybrid ed25519 + ML-DSA-65 | A vote has one signature slot. A hybrid holds while either half holds, which covers ML-DSA implementation bugs | §0.6, §3.4 |

@@ -12,6 +12,7 @@
 # Node i listens on p2p port 30340+i and RPC port 9950+i. Alice is the bootnode. Ctrl-C stops
 # every node this script started.
 set -euo pipefail
+((BASH_VERSINFO[0] >= 4)) || { echo "needs bash >= 4" >&2; exit 1; }
 
 BIN=./target/release/polymesh
 CHAIN=local
@@ -32,7 +33,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 [[ -x "$BIN" ]] || { echo "node binary not found: $BIN" >&2; exit 1; }
-BASE_DIR="${BASE_DIR:-$(mktemp -d -t pq-local-net)}"
+BASE_DIR="${BASE_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/pq-local-net.XXXXXX")}"
 mkdir -p "$BASE_DIR"
 echo "base dir: $BASE_DIR"
 
@@ -74,7 +75,7 @@ for i in "${!NAMES[@]}"; do
   else
     args+=(--bootnodes "$BOOTNODE")
   fi
-  "$BIN" "${args[@]}" "${EXTRA[@]}" > "$BASE_DIR/$name.log" 2>&1 &
+  "$BIN" "${args[@]}" ${EXTRA[@]+"${EXTRA[@]}"} > "$BASE_DIR/$name.log" 2>&1 &
   PIDS+=($!)
   echo "$name: pid $! rpc ws://127.0.0.1:$((9950 + i)) log $BASE_DIR/$name.log"
   if [[ ",$NO_PQ_SEAL," == *",$name,"* ]]; then
