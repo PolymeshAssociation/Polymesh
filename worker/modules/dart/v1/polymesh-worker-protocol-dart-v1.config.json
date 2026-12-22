@@ -12,12 +12,12 @@
     {
       "module_kind": "PolkaVM",
       "module_version": 2,
-      "code_hash": "0x780d19a85126928b4abdd7bc36528cd4bf4f1734cb69a2949e1256de475a32b3"
+      "code_hash": "0xbf11632584a8f294a9e36b9ce43fb29f05d19efe1982911aab4e941bfbb2d029"
     },
     {
       "module_kind": "Wasm",
       "module_version": 2,
-      "code_hash": "0x67f370042b32a43c60b811d2ee7aa41cc7f77a8933af7e2651c81f52316d4adb"
+      "code_hash": "0x49ce39cc58bbd1fb6d0549787d1aae589523c26fc9488bf2608b9fa79e2958a1"
     },
     {
       "module_kind": "Native",
