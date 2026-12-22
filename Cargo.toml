@@ -15,6 +15,8 @@ path = "src/bin/main.rs"
 [patch.crates-io]
 # Patch this to avoid duplicate deps (subxt uses this dep).
 sp-crypto-hashing = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
+# polymesh-dart depends on `sp-io` from crates.io: use the fork.
+sp-io = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
 
 # DART
 # Curve tree dependencies
@@ -36,9 +38,9 @@ schnorr_pok = { git = "https://github.com/PolymeshAssociation/crypto", tag = "da
 #polymesh-dart = { path = "../polymesh-dart" }
 #polymesh-dart-bp = { path = "../polymesh-dart/dart-bp" }
 #polymesh-dart-common = { path = "../polymesh-dart/dart-common" }
-polymesh-dart = { git = "https://github.com/PolymeshAssociation/polymesh-dart", tag = "dart-v1.0.1" }
-polymesh-dart-bp = { git = "https://github.com/PolymeshAssociation/polymesh-dart", tag = "dart-v1.0.1" }
-polymesh-dart-common = { git = "https://github.com/PolymeshAssociation/polymesh-dart", tag = "dart-v1.0.1" }
+polymesh-dart = { git = "https://github.com/PolymeshAssociation/polymesh-dart", branch = "dart-v1.0.1-updates" }
+polymesh-dart-bp = { git = "https://github.com/PolymeshAssociation/polymesh-dart", branch = "dart-v1.0.1-updates" }
+polymesh-dart-common = { git = "https://github.com/PolymeshAssociation/polymesh-dart", branch = "dart-v1.0.1-updates" }
 
 # Polymesh changes to Arkworks.
 #ark-serialize = { path = "../arkworks-algebra/serialize" }
