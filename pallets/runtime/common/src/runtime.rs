@@ -106,6 +106,9 @@ macro_rules! misc_pallet_impls {
             /// The maximum number of consumers allowed on a single account.
             type MaxConsumers = frame_support::traits::ConstU32<16>;
             /// The set code logic, just the default since we're not a parachain.
+            #[cfg(not(any(feature = "pq-hybrid", feature = "pq-fn-dsa")))]
+            type SingleBlockMigrations = pq_upgrade::AddPqSessionKeys;
+            #[cfg(any(feature = "pq-hybrid", feature = "pq-fn-dsa"))]
             type SingleBlockMigrations = ();
             type MultiBlockMigrator = MultiBlockMigrations;
             type PreInherents = ();
@@ -295,6 +298,65 @@ macro_rules! misc_pallet_impls {
                 pub authority_discovery: AuthorityDiscovery,
                 pub beefy: Beefy,
                 pub pq_seal: PqSeal,
+            }
+        }
+
+        /// Upgrade from the classical runtime: `SessionKeys` gain a PQ ImOnline key and a seal key.
+        #[cfg(not(any(feature = "pq-hybrid", feature = "pq-fn-dsa")))]
+        pub mod pq_upgrade {
+            use super::*;
+            use codec::DecodeAll;
+            use frame_support::{storage::unhashed, traits::OnRuntimeUpgrade};
+            use sp_core::crypto::ByteArray;
+
+            impl_opaque_keys! {
+                /// `SessionKeys` before the PQ upgrade: sr25519 ImOnline key, no seal key.
+                pub struct ClassicalSessionKeys {
+                    pub grandpa: Grandpa,
+                    pub babe: Babe,
+                    pub im_online: pallet_im_online::sr25519::AuthorityId,
+                    pub authority_discovery: AuthorityDiscovery,
+                    pub beefy: Beefy,
+                }
+            }
+
+            /// A key no one holds, unique per validator and key type:
+            /// `blake2_256(b"pq-upgrade-placeholder" || tag || who)` followed by zeros.
+            pub fn placeholder<P: ByteArray>(who: &polymesh_primitives::AccountId, tag: &[u8; 4]) -> P {
+                let mut raw = sp_std::vec![0u8; P::LEN];
+                raw[..32].copy_from_slice(
+                    &(b"pq-upgrade-placeholder", tag, who).using_encoded(sp_core::hashing::blake2_256),
+                );
+                P::from_slice(&raw).expect("`raw` has length `P::LEN`")
+            }
+
+            /// Translates `NextKeys` and `QueuedKeys` from [`ClassicalSessionKeys`], filling the
+            /// ImOnline and seal keys with [`placeholder`]s until each validator calls `set_keys`,
+            /// and clears the sr25519 `ImOnline::Keys`. Does nothing when `QueuedKeys` already
+            /// decodes as `SessionKeys`.
+            pub struct AddPqSessionKeys;
+
+            impl OnRuntimeUpgrade for AddPqSessionKeys {
+                fn on_runtime_upgrade() -> Weight {
+                    let queued = unhashed::get_raw(&pallet_session::QueuedKeys::<Runtime>::hashed_key());
+                    let classical = queued.is_some_and(|raw| {
+                        <Vec<(polymesh_primitives::AccountId, SessionKeys)>>::decode_all(&mut &raw[..])
+                            .is_err()
+                    });
+                    if !classical {
+                        return <Runtime as frame_system::Config>::DbWeight::get().reads(1);
+                    }
+                    Session::upgrade_keys::<ClassicalSessionKeys, _>(|who, old| SessionKeys {
+                        grandpa: old.grandpa,
+                        babe: old.babe,
+                        im_online: placeholder(&who, b"imon"),
+                        authority_discovery: old.authority_discovery,
+                        beefy: old.beefy,
+                        pq_seal: placeholder(&who, b"pqsl"),
+                    });
+                    pallet_im_online::Keys::<Runtime>::kill();
+                    <Runtime as frame_system::Config>::BlockWeights::get().max_block
+                }
             }
         }
 

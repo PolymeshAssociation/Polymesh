@@ -28,6 +28,8 @@ mod nft_freeze;
 mod pips_test;
 mod portfolio;
 mod pq_signing_test;
+#[cfg(not(any(feature = "pq-hybrid", feature = "pq-fn-dsa")))]
+mod pq_upgrade_test;
 mod precompiles;
 mod protocol_fee;
 mod relayer_test;

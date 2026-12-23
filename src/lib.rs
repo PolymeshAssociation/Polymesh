@@ -8,6 +8,8 @@ pub mod chain_spec;
 mod cli;
 /// Command line utilities.
 pub mod command;
+#[cfg(test)]
+mod pq_tests;
 /// Service and service factory.
 pub mod service;
 

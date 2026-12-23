@@ -514,6 +514,12 @@ sp-transaction-pool = { workspace = true }
 frame-benchmarking = { workspace = true }
 frame-benchmarking-cli = { workspace = true }
 
+[dev-dependencies]
+finality-grandpa = { version = "0.16.3", features = ["derive-codec"] }
+pallet-grandpa = { workspace = true }
+pallet-offences = { workspace = true }
+pallet-pq-seal = { workspace = true }
+
 [build-dependencies]
 substrate-build-script-utils = { workspace = true }
 
