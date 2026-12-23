@@ -141,7 +141,7 @@ members = [
 exclude = ["contracts", "integration", "metadata-tools", "worker/protocol/dart-v0"]
 
 [workspace.package]
-version = "8.2.1"
+version = "8.2.2"
 authors = ["PolymeshAssociation"]
 license-file = "./LICENSE"
 edition = "2021"
