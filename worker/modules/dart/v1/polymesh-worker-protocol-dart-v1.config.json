@@ -12,7 +12,7 @@
     {
       "module_kind": "PolkaVM",
       "module_version": 2,
-      "code_hash": "0xbf11632584a8f294a9e36b9ce43fb29f05d19efe1982911aab4e941bfbb2d029"
+      "code_hash": "0xf16078fe8344fb4d822e13e52aafcac776882b4d330026f0e2df2518bbfb1e0f"
     },
     {
       "module_kind": "Wasm",
