@@ -162,6 +162,10 @@ fn session_keys(init_authorities: &[InitialAuth]) -> Vec<(AccountId, AccountId, 
                 authority_discovery: initial_auth.5.clone(),
                 beefy: initial_auth.6.clone(),
                 pq_seal: initial_auth.7.clone(),
+                #[cfg(not(any(feature = "pq-hybrid", feature = "pq-fn-dsa")))]
+                grandpa_pq: sp_consensus_grandpa::hybrid::placeholder(&codec::Encode::encode(
+                    &initial_auth.0,
+                )),
             },
         ))
     }

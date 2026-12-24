@@ -111,12 +111,20 @@ node-rpc-runtime-api = { workspace = true, default-features = false }
 polymesh-build-tool = { workspace = true, default-features = false, optional = true }
 
 [features]
-# PQ consensus keys use FN-DSA-512 instead of ML-DSA-65.
+# GRANDPA signs with hybrid ed25519 + ML-DSA-65 keys.
 pq-hybrid = ["sp-consensus-grandpa/pq-hybrid", "pallet-grandpa/pq-hybrid"]
-pq-fn-dsa = [
+# PQ consensus keys (seal, ImOnline, `grpq`) use FN-DSA-512 instead of ML-DSA-65; GRANDPA stays
+# ed25519.
+fn-dsa = [
     "pallet-pq-seal/fn-dsa",
     "sp-consensus-pq-seal/fn-dsa",
     "pallet-im-online/fn-dsa-512",
+    "sp-consensus-grandpa/hybrid-ed25519-fn-dsa-512",
+    "pallet-grandpa/hybrid-ed25519-fn-dsa-512",
+]
+# `fn-dsa`, and GRANDPA signs with hybrid ed25519 + FN-DSA-512 keys.
+pq-fn-dsa = [
+    "fn-dsa",
     "sp-consensus-grandpa/pq-hybrid-fn-dsa",
     "pallet-grandpa/pq-hybrid-fn-dsa",
 ]

@@ -22,6 +22,7 @@ pallet-scheduler = { workspace = true, default-features = false }
 pallet-session = { workspace = true, default-features = false }
 pallet-staking = { workspace = true, default-features = false }
 pallet-transaction-payment = { workspace = true, default-features = false  }
+sp-core = { workspace = true, default-features = false }
 sp-std = { workspace = true, default-features = false }
 
 # our pallets
@@ -52,6 +53,7 @@ polymesh-transaction-payment = { workspace = true, default-features = false  }
 default = ["std"]
 no_std = []
 std = [
+    "sp-core/std",
     "sp-std/std",
     "frame-system/std",
     "pallet-asset/std",

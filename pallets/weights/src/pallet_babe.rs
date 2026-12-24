@@ -34,14 +34,21 @@ impl pallet_babe::WeightInfo for SubstrateWeight {
         let validator_count = validator_count.max(100) as u64;
 
         // checking membership proof
-        Weight::from_parts(35u64 * WEIGHT_REF_TIME_PER_MICROS, 0)
+        let membership_proof = Weight::from_parts(35u64 * WEIGHT_REF_TIME_PER_MICROS, 0)
             .saturating_add(
                 Weight::from_parts(175u64 * WEIGHT_REF_TIME_PER_NANOS, 0)
                     .saturating_mul(validator_count),
             )
-            .saturating_add(DbWeight::get().reads(5))
+            .saturating_add(DbWeight::get().reads(5));
+
+        // `PqKeyOwnerProofSystem` checks the BABE and the PQ seal key membership proofs
+        membership_proof
+            .saturating_mul(2)
             // check equivocation proof
             .saturating_add(Weight::from_parts(110u64 * WEIGHT_REF_TIME_PER_MICROS, 0))
+            // check the PQ seals of both headers. `pallet_pq_seal::check_equivocation_pq_seals`,
+            // ML-DSA-65, Apple M3 Max
+            .saturating_add(Weight::from_parts(129u64 * WEIGHT_REF_TIME_PER_MICROS, 0))
             // report offence
             .saturating_add(Weight::from_parts(110u64 * WEIGHT_REF_TIME_PER_MICROS, 0))
             .saturating_add(Weight::from_parts(

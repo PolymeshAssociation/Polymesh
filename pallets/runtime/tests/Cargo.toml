@@ -137,7 +137,8 @@ host_curves = [
 
 equalize = []
 pq-hybrid = ["polymesh-runtime-develop/pq-hybrid"]
-pq-fn-dsa = ["polymesh-runtime-develop/pq-fn-dsa"]
+fn-dsa = ["polymesh-runtime-develop/fn-dsa"]
+pq-fn-dsa = ["fn-dsa", "polymesh-runtime-develop/pq-fn-dsa"]
 only-staking = []
 
 # Backends

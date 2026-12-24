@@ -27,6 +27,8 @@ mod nft;
 mod nft_freeze;
 mod pips_test;
 mod portfolio;
+#[cfg(any(feature = "pq-hybrid", feature = "pq-fn-dsa"))]
+mod pq_grandpa_switch_test;
 mod pq_signing_test;
 #[cfg(not(any(feature = "pq-hybrid", feature = "pq-fn-dsa")))]
 mod pq_upgrade_test;

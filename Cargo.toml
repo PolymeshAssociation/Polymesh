@@ -266,7 +266,7 @@ pallet-balances = { git = "https://github.com/PolymeshAssociation/polkadot-sdk",
 pallet-beefy = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-consensus-new", default-features = false }
 pallet-beefy-mmr = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-consensus-new", default-features = false }
 pallet-election-provider-multi-phase = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-consensus-new", default-features = false }
-pallet-grandpa = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-consensus-new", default-features = false }
+pallet-grandpa = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-consensus-new", default-features = false, features = ["hybrid-ed25519-ml-dsa-65"] }
 pallet-im-online = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-consensus-new", default-features = false }
 pallet-indices = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-consensus-new", default-features = false }
 pallet-mmr = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-consensus-new", default-features = false }
@@ -298,7 +298,7 @@ sp-core = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch 
 sp-crypto-hashing = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-consensus-new" }
 sp-debug-derive = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-consensus-new", default-features = false }
 sp-externalities = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-consensus-new", default-features = false }
-sp-consensus-grandpa = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-consensus-new", default-features = false }
+sp-consensus-grandpa = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-consensus-new", default-features = false, features = ["hybrid-ed25519-ml-dsa-65"] }
 sp-genesis-builder = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-consensus-new", default-features = false }
 sp-inherents = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-consensus-new", default-features = false }
 sp-io = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-consensus-new", default-features = false }
@@ -500,7 +500,7 @@ sp-keyring = { workspace = true }
 sp-core = { workspace = true }
 sp-genesis-builder = { workspace = true }
 sp-inherents = { workspace = true }
-sp-io = { workspace = true, features = ["ml-dsa-65", "fn-dsa-512"] }
+sp-io = { workspace = true, features = ["fn-dsa-512", "hybrid-ed25519-fn-dsa-512", "hybrid-ed25519-ml-dsa-65", "ml-dsa-65"] }
 sc-keystore = { workspace = true, features = ["ml-dsa-65", "fn-dsa-512"] }
 sp-mmr-primitives = { workspace = true }
 sp-transaction-storage-proof = { workspace = true }
@@ -589,9 +589,17 @@ pq-hybrid = [
     "polymesh-runtime-testnet/pq-hybrid",
     "polymesh-runtime-mainnet/pq-hybrid",
 ]
-# PQ consensus keys use FN-DSA-512 instead of ML-DSA-65, and GRANDPA hybrid ed25519 + FN-DSA-512.
-pq-fn-dsa = [
+# PQ consensus keys (seal, ImOnline, `grpq`) use FN-DSA-512 instead of ML-DSA-65; GRANDPA stays
+# ed25519.
+fn-dsa = [
     "sc-consensus-pq-seal/fn-dsa",
+    "polymesh-runtime-develop/fn-dsa",
+    "polymesh-runtime-testnet/fn-dsa",
+    "polymesh-runtime-mainnet/fn-dsa",
+]
+# `fn-dsa`, and GRANDPA signs with hybrid ed25519 + FN-DSA-512 keys.
+pq-fn-dsa = [
+    "fn-dsa",
     "polymesh-runtime-develop/pq-fn-dsa",
     "polymesh-runtime-testnet/pq-fn-dsa",
     "polymesh-runtime-mainnet/pq-fn-dsa",
@@ -631,6 +639,7 @@ std = [
     "polymesh-worker-extension/std",
     "polymesh-worker-native/std",
 ]
+
 
 
 

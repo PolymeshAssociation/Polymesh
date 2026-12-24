@@ -109,7 +109,10 @@ macro_rules! misc_pallet_impls {
             #[cfg(not(any(feature = "pq-hybrid", feature = "pq-fn-dsa")))]
             type SingleBlockMigrations = pq_upgrade::AddPqSessionKeys;
             #[cfg(any(feature = "pq-hybrid", feature = "pq-fn-dsa"))]
-            type SingleBlockMigrations = ();
+            type SingleBlockMigrations = (
+                pq_grandpa_switch::SwitchGrandpaKeys,
+                pallet_grandpa::migrations::SwitchToHybrid<Runtime, pq_grandpa_switch::SwitchDelay>,
+            );
             type MultiBlockMigrator = MultiBlockMigrations;
             type PreInherents = ();
             type PostInherents = ();
@@ -290,6 +293,7 @@ macro_rules! misc_pallet_impls {
             type EventHandler = (Staking, ImOnline);
         }
 
+        #[cfg(any(feature = "pq-hybrid", feature = "pq-fn-dsa"))]
         impl_opaque_keys! {
             pub struct SessionKeys {
                 pub grandpa: Grandpa,
@@ -301,7 +305,23 @@ macro_rules! misc_pallet_impls {
             }
         }
 
-        /// Upgrade from the classical runtime: `SessionKeys` gain a PQ ImOnline key and a seal key.
+        #[cfg(not(any(feature = "pq-hybrid", feature = "pq-fn-dsa")))]
+        impl_opaque_keys! {
+            /// `SessionKeys` with ed25519 GRANDPA and, ahead of the switch to hybrid GRANDPA, the
+            /// hybrid `grpq` key.
+            pub struct SessionKeys {
+                pub grandpa: Grandpa,
+                pub babe: Babe,
+                pub im_online: ImOnline,
+                pub authority_discovery: AuthorityDiscovery,
+                pub beefy: Beefy,
+                pub pq_seal: PqSeal,
+                pub grandpa_pq: pallet_grandpa::HybridKeyHandler<polymesh_primitives::AccountId>,
+            }
+        }
+
+        /// Upgrade from classical session keys to `SessionKeys` with the PQ ImOnline, seal and
+        /// hybrid GRANDPA keys.
         #[cfg(not(any(feature = "pq-hybrid", feature = "pq-fn-dsa")))]
         pub mod pq_upgrade {
             use super::*;
@@ -320,31 +340,29 @@ macro_rules! misc_pallet_impls {
                 }
             }
 
-            /// A key no one holds, unique per validator and key type:
-            /// `blake2_256(b"pq-upgrade-placeholder" || tag || who)` followed by zeros.
+            /// A key no one holds, unique per validator and key type (see
+            /// [`sp_runtime::app_crypto::placeholder_public`]).
             pub fn placeholder<P: ByteArray>(who: &polymesh_primitives::AccountId, tag: &[u8; 4]) -> P {
-                let mut raw = sp_std::vec![0u8; P::LEN];
-                raw[..32].copy_from_slice(
-                    &(b"pq-upgrade-placeholder", tag, who).using_encoded(sp_core::hashing::blake2_256),
-                );
-                P::from_slice(&raw).expect("`raw` has length `P::LEN`")
+                sp_runtime::app_crypto::placeholder_public(tag, &who.encode())
             }
 
-            /// Translates `NextKeys` and `QueuedKeys` from [`ClassicalSessionKeys`], filling the
-            /// ImOnline and seal keys with [`placeholder`]s until each validator calls `set_keys`,
-            /// and clears the sr25519 `ImOnline::Keys`. Does nothing when `QueuedKeys` already
-            /// decodes as `SessionKeys`.
+            /// Translates `NextKeys` and `QueuedKeys` from [`ClassicalSessionKeys`] to
+            /// `SessionKeys`, filling the ImOnline, seal and `grpq` keys with [`placeholder`]s
+            /// until the validator calls `set_keys`, and clears the sr25519 `ImOnline::Keys`. Does
+            /// nothing when `QueuedKeys` already decodes as `SessionKeys`.
             pub struct AddPqSessionKeys;
 
             impl OnRuntimeUpgrade for AddPqSessionKeys {
                 fn on_runtime_upgrade() -> Weight {
-                    let queued = unhashed::get_raw(&pallet_session::QueuedKeys::<Runtime>::hashed_key());
-                    let classical = queued.is_some_and(|raw| {
-                        <Vec<(polymesh_primitives::AccountId, SessionKeys)>>::decode_all(&mut &raw[..])
-                            .is_err()
-                    });
-                    if !classical {
-                        return <Runtime as frame_system::Config>::DbWeight::get().reads(1);
+                    type Queued<K> = Vec<(polymesh_primitives::AccountId, K)>;
+                    let read = <Runtime as frame_system::Config>::DbWeight::get().reads(1);
+                    let Some(queued) =
+                        unhashed::get_raw(&pallet_session::QueuedKeys::<Runtime>::hashed_key())
+                    else {
+                        return read;
+                    };
+                    if <Queued<SessionKeys>>::decode_all(&mut &queued[..]).is_ok() {
+                        return read;
                     }
                     Session::upgrade_keys::<ClassicalSessionKeys, _>(|who, old| SessionKeys {
                         grandpa: old.grandpa,
@@ -353,8 +371,65 @@ macro_rules! misc_pallet_impls {
                         authority_discovery: old.authority_discovery,
                         beefy: old.beefy,
                         pq_seal: placeholder(&who, b"pqsl"),
+                        grandpa_pq: placeholder(&who, b"grpq"),
                     });
                     pallet_im_online::Keys::<Runtime>::kill();
+                    <Runtime as frame_system::Config>::BlockWeights::get().max_block
+                }
+            }
+        }
+
+        /// Switch from ed25519 to hybrid GRANDPA keys.
+        #[cfg(any(feature = "pq-hybrid", feature = "pq-fn-dsa"))]
+        pub mod pq_grandpa_switch {
+            use super::*;
+            use codec::DecodeAll;
+            use frame_support::{storage::unhashed, traits::OnRuntimeUpgrade};
+
+            impl_opaque_keys! {
+                /// `SessionKeys` of the default build: ed25519 GRANDPA and the hybrid `grpq` key.
+                pub struct HybridKeySessionKeys {
+                    pub grandpa: sp_consensus_grandpa::classical::Public,
+                    pub babe: Babe,
+                    pub im_online: ImOnline,
+                    pub authority_discovery: AuthorityDiscovery,
+                    pub beefy: Beefy,
+                    pub pq_seal: PqSeal,
+                    pub grandpa_pq: Grandpa,
+                }
+            }
+
+            frame_support::parameter_types! {
+                /// Sessions from the upgrade to the switch.
+                pub const SwitchDelay: u32 = 3;
+            }
+
+            /// Translates `NextKeys` and `QueuedKeys` from [`HybridKeySessionKeys`], making the
+            /// `grpq` key the GRANDPA key and dropping the ed25519 one. Does nothing unless
+            /// `QueuedKeys` decodes as [`HybridKeySessionKeys`].
+            pub struct SwitchGrandpaKeys;
+
+            impl OnRuntimeUpgrade for SwitchGrandpaKeys {
+                fn on_runtime_upgrade() -> Weight {
+                    let queued =
+                        unhashed::get_raw(&pallet_session::QueuedKeys::<Runtime>::hashed_key());
+                    let before_switch = queued.is_some_and(|raw| {
+                        <Vec<(polymesh_primitives::AccountId, HybridKeySessionKeys)>>::decode_all(
+                            &mut &raw[..],
+                        )
+                        .is_ok()
+                    });
+                    if !before_switch {
+                        return <Runtime as frame_system::Config>::DbWeight::get().reads(1);
+                    }
+                    Session::upgrade_keys::<HybridKeySessionKeys, _>(|_, old| SessionKeys {
+                        grandpa: old.grandpa_pq,
+                        babe: old.babe,
+                        im_online: old.im_online,
+                        authority_discovery: old.authority_discovery,
+                        beefy: old.beefy,
+                        pq_seal: old.pq_seal,
+                    });
                     <Runtime as frame_system::Config>::BlockWeights::get().max_block
                 }
             }
@@ -664,9 +739,9 @@ macro_rules! misc_pallet_impls {
         }
 
         impl pallet_im_online::Config for Runtime {
-            #[cfg(not(feature = "pq-fn-dsa"))]
+            #[cfg(not(feature = "fn-dsa"))]
             type AuthorityId = pallet_im_online::ml_dsa65::AuthorityId;
-            #[cfg(feature = "pq-fn-dsa")]
+            #[cfg(feature = "fn-dsa")]
             type AuthorityId = pallet_im_online::fn_dsa512::AuthorityId;
             type RuntimeEvent = RuntimeEvent;
             type NextSessionRotation = Babe;
@@ -681,7 +756,7 @@ macro_rules! misc_pallet_impls {
         impl pallet_grandpa::Config for Runtime {
             type RuntimeEvent = RuntimeEvent;
 
-            type WeightInfo = ();
+            type WeightInfo = polymesh_weights::pallet_grandpa::SubstrateWeight;
             type MaxAuthorities = MaxAuthorities;
             type MaxNominators = MaxNominatorRewardedPerValidator;
             type MaxSetIdSessionEntries = MaxSetIdSessionEntries;
@@ -1342,18 +1417,17 @@ macro_rules! runtime_apis {
                 fn seal_key(
                     slot: u64,
                     authority_index: u32,
-                ) -> Option<sp_consensus_pq_seal::AuthorityId> {
+                ) -> (bool, Option<sp_consensus_pq_seal::AuthorityId>) {
                     // A block whose slot is past the current epoch rotates the session in its
                     // own `on_initialize`, so the next set authors it.
                     let next = u64::from(pallet_babe::GenesisSlot::<Runtime>::get()) != 0
                         && slot
                             >= u64::from(Babe::current_epoch_start())
                                 .saturating_add(EpochDuration::get());
-                    PqSeal::seal_key(authority_index, next)
-                }
-
-                fn seal_required() -> bool {
-                    pallet_pq_seal::SealRequired::<Runtime>::get()
+                    (
+                        pallet_pq_seal::SealRequired::<Runtime>::get(),
+                        PqSeal::seal_key(authority_index, next),
+                    )
                 }
             }
 
@@ -1387,11 +1461,16 @@ macro_rules! runtime_apis {
                     authority_id: sp_consensus_babe::AuthorityId,
                 ) -> Option<sp_consensus_babe::OpaqueKeyOwnershipProof> {
                     use codec::Encode;
+                    use sp_core::crypto::ByteArray;
 
-                    let validator = Session::validators().into_iter().find(|v| {
-                        Session::load_keys(v).map_or(false, |keys| keys.babe == authority_id)
-                    })?;
-                    let pq_key = Session::load_keys(&validator)?.pq_seal;
+                    // The seal key the BABE key's holder signs with in the current session.
+                    let (_, pq_key) = Historical::current_session_keys_of(
+                        sp_consensus_babe::KEY_TYPE,
+                        authority_id.as_slice(),
+                    )?
+                    .into_iter()
+                    .find(|(id, _)| *id == sp_consensus_pq_seal::KEY_TYPE)?;
+                    let pq_key = sp_consensus_pq_seal::AuthorityId::from_slice(&pq_key).ok()?;
                     pallet_pq_seal::equivocation::PqKeyOwnerProofSystem::<Historical>::prove_with_pq(
                         authority_id,
                         pq_key,

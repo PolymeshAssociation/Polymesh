@@ -60,7 +60,7 @@ pub const VERSION: RuntimeVersion = RuntimeVersion {
     authoring_version: 1,
     // `spec_version: aaa_bbb_ccd` should match node version v`aaa.bbb.cc`
     // N.B. `d` is unpinned from the binary version
-    spec_version: 8_002_010,
+    spec_version: 8_002_011,
     impl_version: 0,
     apis: RUNTIME_API_VERSIONS,
     transaction_version: 8,
@@ -576,9 +576,6 @@ impl pallet_worker_testing::Config for Runtime {
 #[cfg(feature = "runtime-benchmarks")]
 #[macro_use]
 mod benches {
-    // The two lists differ only in `pallet_grandpa`, which has no benchmarks under hybrid
-    // GRANDPA keys.
-    #[cfg(not(any(feature = "pq-hybrid", feature = "pq-fn-dsa")))]
     frame_benchmarking::define_benchmarks!(
         [frame_benchmarking, BaselineBench::<Runtime>]
         [pallet_asset, Asset]
@@ -615,52 +612,7 @@ mod benches {
         [pallet_indices, Indices]
         [pallet_session, SessionBench::<Runtime>]
         [pallet_grandpa, Grandpa]
-        [pallet_scheduler, Scheduler]
-        [pallet_staking, Staking]
-        [pallet_validators, Validators]
-        [polymesh_transaction_payment, PolymeshTransactionPayment]
-        [pallet_nft, Nft]
-        [pallet_precompiles, PrecompilesBench::<Runtime>]
-        [pallet_signatures, SignatureBench::<Runtime>]
-        [pallet_revive, Revive]
-        [pallet_migrations, MultiBlockMigrations]
-    );
-    #[cfg(any(feature = "pq-hybrid", feature = "pq-fn-dsa"))]
-    frame_benchmarking::define_benchmarks!(
-        [frame_benchmarking, BaselineBench::<Runtime>]
-        [pallet_asset, Asset]
-        [pallet_balances, Balances]
-        [pallet_mmr, Mmr]
-        [pallet_beefy_mmr, MmrLeaf]
-        [pallet_identity, Identity]
-        [pallet_pips, Pips]
-        [pallet_multisig, MultiSig]
-        [pallet_portfolio, Portfolio]
-        [pallet_protocol_fee, ProtocolFee]
-        [frame_system, SystemBench::<Runtime>]
-        [pallet_timestamp, Timestamp]
-        [pallet_settlement, Settlement]
-        [pallet_sto, Sto]
-        [pallet_checkpoint, Checkpoint]
-        [pallet_compliance_manager, ComplianceManager]
-        [pallet_corporate_actions, CorporateAction]
-        [pallet_corporate_ballot, CorporateBallot]
-        [pallet_capital_distribution, CapitalDistribution]
-        [pallet_confidential_assets, ConfidentialAssets]
-        [pallet_worker_modules, WorkerModules]
-        [pallet_external_agents, ExternalAgents]
-        [pallet_relayer, Relayer]
-        [pallet_committee, PolymeshCommittee]
-        [pallet_utility, Utility]
-        [pallet_treasury, Treasury]
-        [pallet_im_online, ImOnline]
-        [pallet_group, DidRegistrars]
-        [pallet_statistics, Statistics]
-        [pallet_permissions, Permissions]
-        [pallet_preimage, Preimage]
-        [pallet_babe, Babe]
-        [pallet_indices, Indices]
-        [pallet_session, SessionBench::<Runtime>]
+        [pallet_pq_seal, PqSeal]
         [pallet_scheduler, Scheduler]
         [pallet_staking, Staking]
         [pallet_validators, Validators]

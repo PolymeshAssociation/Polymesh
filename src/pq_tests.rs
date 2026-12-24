@@ -84,16 +84,28 @@ fn header(root: u8, pq: bool) -> Header {
     header
 }
 
+type BabeKeyOwnerProof = <Runtime as pallet_babe::Config>::KeyOwnerProof;
+
+/// Alice's BABE key ownership proof from the runtime API.
+fn babe_owner() -> BabeKeyOwnerProof {
+    let offender = pair::<sp_consensus_babe::AuthorityPair>("Alice").public();
+    <Runtime as BabeApiV2<Block>>::generate_key_ownership_proof(Slot::from(SLOT), offender)
+        .unwrap()
+        .decode::<BabeKeyOwnerProof>()
+        .unwrap()
+}
+
 /// Reports Alice with the key ownership proof from the runtime API.
 fn report_babe(first_header: Header, second_header: Header) -> DispatchResultWithPostInfo {
+    report_babe_with(first_header, second_header, babe_owner())
+}
+
+fn report_babe_with(
+    first_header: Header,
+    second_header: Header,
+    owner: BabeKeyOwnerProof,
+) -> DispatchResultWithPostInfo {
     let offender = pair::<sp_consensus_babe::AuthorityPair>("Alice").public();
-    let owner = <Runtime as BabeApiV2<Block>>::generate_key_ownership_proof(
-        Slot::from(SLOT),
-        offender.clone(),
-    )
-    .unwrap()
-    .decode::<<Runtime as pallet_babe::Config>::KeyOwnerProof>()
-    .unwrap();
     let proof = sp_consensus_babe::EquivocationProof {
         offender,
         slot: Slot::from(SLOT),
@@ -108,6 +120,15 @@ fn offence_reported() -> bool {
         matches!(
             record.event,
             RuntimeEvent::Offences(pallet_offences::Event::Offence { .. })
+        )
+    })
+}
+
+fn offence_of_kind_reported(kind: &[u8; 16]) -> bool {
+    System::events().iter().any(|record| {
+        matches!(
+            &record.event,
+            RuntimeEvent::Offences(pallet_offences::Event::Offence { kind: k, .. }) if k == kind
         )
     })
 }
@@ -206,8 +227,20 @@ fn beefy_double_voting_report_is_rejected_in_pq_mode() {
     });
 }
 
+type GrandpaKeyOwnerProof = <Runtime as pallet_grandpa::Config>::KeyOwnerProof;
+
+/// Alice's GRANDPA key ownership proof in the current session.
+fn grandpa_owner() -> GrandpaKeyOwnerProof {
+    let key = pair::<sp_consensus_grandpa::AuthorityPair>("Alice").public();
+    Historical::prove((sp_consensus_grandpa::KEY_TYPE, key)).unwrap()
+}
+
 /// Two prevotes by Alice in round 1 of set 0 for different targets.
 fn report_grandpa() -> DispatchResultWithPostInfo {
+    report_grandpa_with(grandpa_owner())
+}
+
+fn report_grandpa_with(owner: GrandpaKeyOwnerProof) -> DispatchResultWithPostInfo {
     use sp_consensus_grandpa::{AuthorityPair, Equivocation, EquivocationProof};
     let key = pair::<AuthorityPair>("Alice");
     let signed_prevote = |target: u8| {
@@ -230,7 +263,6 @@ fn report_grandpa() -> DispatchResultWithPostInfo {
             second: signed_prevote(2),
         }),
     );
-    let owner = Historical::prove((sp_consensus_grandpa::KEY_TYPE, key.public())).unwrap();
     Grandpa::report_equivocation(RuntimeOrigin::signed(reporter()), Box::new(proof), owner)
 }
 
@@ -250,4 +282,151 @@ fn hybrid_grandpa_report_is_accepted_in_pq_mode() {
         assert_ok!(report_grandpa());
         assert!(offence_reported());
     });
+}
+
+/// A report built in session 0, after the offender rotated its BABE and seal keys, and submitted
+/// in session 1.
+#[test]
+fn babe_report_from_earlier_session_survives_offender_key_rotation() {
+    new_ext(true).execute_with(|| {
+        let alice = pair::<sp_consensus_babe::AuthorityPair>("Alice").public();
+        let (stash, mut keys) = pallet_session::NextKeys::<Runtime>::iter()
+            .find(|(_, keys)| keys.babe == alice)
+            .unwrap();
+        keys.babe = pair::<sp_consensus_babe::AuthorityPair>("Rotated").public();
+        keys.pq_seal = pair::<sp_consensus_pq_seal::AuthorityPair>("Rotated").public();
+        pallet_session::NextKeys::<Runtime>::insert(&stash, keys);
+
+        let owner = babe_owner();
+        assert_eq!(owner.babe.session, 0);
+        assert_eq!(
+            *owner.pq_key,
+            pair::<sp_consensus_pq_seal::AuthorityPair>("Alice").public()
+        );
+        pallet_session::Pallet::<Runtime>::rotate_session();
+        assert_eq!(pallet_session::CurrentIndex::<Runtime>::get(), 1);
+        assert!(!offence_of_kind_reported(b"babe:equivocatio"));
+        assert_ok!(report_babe_with(header(1, true), header(2, true), owner));
+        assert!(offence_of_kind_reported(b"babe:equivocatio"));
+    });
+}
+
+/// A report built in session 0, after another validator rotated its GRANDPA key, and submitted
+/// in session 1.
+#[test]
+fn grandpa_report_from_earlier_session_survives_key_rotation() {
+    use pallet_session::historical::SessionSigningKeys;
+    new_ext(false).execute_with(|| {
+        let alice = pair::<sp_consensus_grandpa::AuthorityPair>("Alice").public();
+        let (other, mut keys) = pallet_session::NextKeys::<Runtime>::iter()
+            .find(|(_, keys)| keys.grandpa != alice)
+            .unwrap();
+        keys.grandpa = pair::<sp_consensus_grandpa::AuthorityPair>("Rotated").public();
+        pallet_session::NextKeys::<Runtime>::insert(&other, keys);
+
+        let owner = grandpa_owner();
+        assert_eq!(owner.session, 0);
+        // A proof built from `NextKeys`, which hold the rotated key.
+        let session_keys = SessionSigningKeys::<Runtime>::take(0).unwrap();
+        let next_keys_owner = grandpa_owner();
+        SessionSigningKeys::<Runtime>::insert(0, session_keys);
+
+        pallet_session::Pallet::<Runtime>::rotate_session();
+        assert_eq!(pallet_session::CurrentIndex::<Runtime>::get(), 1);
+        assert_err!(
+            report_grandpa_with(next_keys_owner).map_err(|e| e.error),
+            pallet_grandpa::Error::<Runtime>::InvalidKeyOwnershipProof
+        );
+        assert!(!offence_of_kind_reported(b"grandpa:equivoca"));
+        assert_ok!(report_grandpa_with(owner));
+        assert!(offence_of_kind_reported(b"grandpa:equivoca"));
+    });
+}
+
+/// Median wall time of `PqSealApi_seal_key` through the node's compiled wasm executor, on the CI
+/// `local` state at block 1 with `SealRequired` and `n` keys in both seal key sets, for a slot in
+/// the current epoch and one past it, and of `Core_version` on the same state. Run with `--ignored --nocapture`.
+#[test]
+#[ignore]
+fn seal_key_wasm_call_time() {
+    use sc_executor::{WasmExecutionMethod, WasmtimeInstantiationStrategy};
+    use sp_core::traits::{CallContext, CodeExecutor, RuntimeCode, WrappedRuntimeCode};
+    use std::time::{Duration, Instant};
+
+    const CALLS: usize = 2_000;
+    let wasm = polymesh_runtime_develop::WASM_BINARY.expect("WASM build");
+    let executor = crate::service::RuntimeExecutor::builder()
+        .with_execution_method(WasmExecutionMethod::Compiled {
+            instantiation_strategy: WasmtimeInstantiationStrategy::PoolingCopyOnWrite,
+        })
+        .build();
+    let code = WrappedRuntimeCode(wasm.into());
+    let runtime_code = RuntimeCode {
+        code_fetcher: &code,
+        hash: sp_core::blake2_256(wasm).to_vec(),
+        heap_pages: None,
+    };
+    let time = |ext: &mut sp_io::TestExternalities, method: &str, args: &[u8]| {
+        let mut call = || {
+            executor
+                .call(
+                    &mut ext.ext(),
+                    &runtime_code,
+                    method,
+                    args,
+                    CallContext::Offchain,
+                )
+                .0
+                .unwrap()
+        };
+        let out = call();
+        for _ in 0..100 {
+            call();
+        }
+        let mut times: Vec<Duration> = (0..CALLS)
+            .map(|_| {
+                let start = Instant::now();
+                call();
+                start.elapsed()
+            })
+            .collect();
+        times.sort();
+        println!(
+            "{method}: median {:?}, p10 {:?}, p90 {:?} over {CALLS} calls",
+            times[CALLS / 2],
+            times[CALLS / 10],
+            times[CALLS * 9 / 10],
+        );
+        out
+    };
+    // A slot past the current epoch reads `NextAuthorities`.
+    let paths = [("current", SLOT), ("next", SLOT + 1_000_000)];
+    for n in [4usize, 100] {
+        let mut ext = new_ext(true);
+        let keys = ext.execute_with(|| {
+            let pad = |keys: Vec<sp_consensus_pq_seal::AuthorityId>| {
+                let padded = keys.iter().cycle().take(n).cloned().collect::<Vec<_>>();
+                (
+                    keys[0].clone(),
+                    frame_support::WeakBoundedVec::force_from(padded, None),
+                )
+            };
+            let (current, current_set) =
+                pad(pallet_pq_seal::Authorities::<Runtime>::get().to_vec());
+            let (next, next_set) = pad(pallet_pq_seal::NextAuthorities::<Runtime>::get().to_vec());
+            pallet_pq_seal::Authorities::<Runtime>::put(current_set);
+            pallet_pq_seal::NextAuthorities::<Runtime>::put(next_set);
+            [current, next]
+        });
+        if n == 4 {
+            time(&mut ext, "Core_version", &[]);
+        }
+        for ((path, slot), key) in paths.into_iter().zip(keys) {
+            println!("n = {n}, {path} set");
+            let out = time(&mut ext, "PqSealApi_seal_key", &(slot, 0u32).encode());
+            let decoded: (bool, Option<sp_consensus_pq_seal::AuthorityId>) =
+                codec::Decode::decode(&mut &out[..]).unwrap();
+            assert_eq!(decoded, (true, Some(key)));
+        }
+    }
 }

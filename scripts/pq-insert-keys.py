@@ -61,6 +61,12 @@ else:
 genesis = spec["genesis"]["runtimeGenesis"]
 genesis = genesis.get("patch") or genesis["config"]
 keys = genesis["session"]["keys"][index][2]
+# A hybrid GRANDPA key (1,984 B, or 929 B with FN-DSA-512) is filed under `grpq`; `grandpa_pq`
+# sits beside an ed25519 one.
+if len(ss58_to_hex(keys["grandpa"])) > 2 + 64:
+    KEYS[0] = ("grandpa", "grpq")
+if "grandpa_pq" in keys:
+    KEYS.append(("grandpa_pq", "grpq"))
 
 for name, key_type in KEYS:
     for attempt in range(30):

@@ -1,6 +1,6 @@
-#[cfg(feature = "pq-fn-dsa")]
+#[cfg(feature = "fn-dsa")]
 use pallet_im_online::fn_dsa512::AuthorityId as ImOnlineId;
-#[cfg(not(feature = "pq-fn-dsa"))]
+#[cfg(not(feature = "fn-dsa"))]
 use pallet_im_online::ml_dsa65::AuthorityId as ImOnlineId;
 use pallet_staking::StakerStatus;
 use sc_chain_spec::ChainSpecExtension;

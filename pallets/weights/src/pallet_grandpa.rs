@@ -51,6 +51,25 @@
 use polymesh_primitives::{
     RocksDbWeight as DbWeight, Weight, WEIGHT_REF_TIME_PER_MICROS, WEIGHT_REF_TIME_PER_NANOS,
 };
+use sp_core::crypto::ByteArray;
+
+/// Public key length of an ed25519 GRANDPA key.
+const ED25519_PUBLIC_LEN: usize = 32;
+/// Public key length of an ed25519 + ML-DSA-65 GRANDPA key.
+const ED25519_ML_DSA65_PUBLIC_LEN: usize = 32 + 1952;
+/// Public key length of an ed25519 + FN-DSA-512 GRANDPA key.
+const ED25519_FN_DSA512_PUBLIC_LEN: usize = 32 + 897;
+
+/// Time of `check_equivocation_proof` (two vote signatures) in microseconds, by GRANDPA key type.
+/// The hybrid values are `pallet_grandpa` benchmarks on an Apple M3 Max; ed25519 keeps the upstream
+/// value. Another key type fails to compile.
+const CHECK_EQUIVOCATION_PROOF_MICROS: u64 = match <pallet_grandpa::AuthorityId as ByteArray>::LEN {
+    ED25519_PUBLIC_LEN => 95,
+    ED25519_ML_DSA65_PUBLIC_LEN => 145,
+    ED25519_FN_DSA512_PUBLIC_LEN => 90,
+    _ => panic!("no `check_equivocation_proof` weight for this GRANDPA key type"),
+};
+
 /// Weights for pallet_grandpa using the Substrate node and recommended hardware.
 pub struct SubstrateWeight;
 impl pallet_grandpa::WeightInfo for SubstrateWeight {
@@ -67,7 +86,10 @@ impl pallet_grandpa::WeightInfo for SubstrateWeight {
             )
             .saturating_add(DbWeight::get().reads(5))
             // check equivocation proof
-            .saturating_add(Weight::from_parts(95u64 * WEIGHT_REF_TIME_PER_MICROS, 0))
+            .saturating_add(Weight::from_parts(
+                CHECK_EQUIVOCATION_PROOF_MICROS * WEIGHT_REF_TIME_PER_MICROS,
+                0,
+            ))
             // report offence
             .saturating_add(Weight::from_parts(110u64 * WEIGHT_REF_TIME_PER_MICROS, 0))
             .saturating_add(Weight::from_parts(

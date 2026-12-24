@@ -88,6 +88,10 @@ def decode_session_keys(url, raw):
         key_type = res[i : i + 4].decode()
         i += 4
         keys[FIELDS.get(key_type, key_type)] = ss58(public)
+    # The hybrid `grpq` key is `grandpa` when it is the only GRANDPA key, `grandpa_pq` beside an
+    # ed25519 one.
+    if "grpq" in keys:
+        keys["grandpa_pq" if "grandpa" in keys else "grandpa"] = keys.pop("grpq")
     return keys
 
 

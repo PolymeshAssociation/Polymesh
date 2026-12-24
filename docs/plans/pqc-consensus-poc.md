@@ -21,7 +21,7 @@ This section explains the whole design: what each piece is for, why it has its s
 does not protect. §1-§7 are the terse spec, repo contents, status and decisions; use them as
 reference after reading this.
 
-**Sources.** BABE as specified in the [Polkadot spec, block production](https://spec.polkadot.network/sect-block-production);
+**Sources.** BABE as specified in the [Polkadot spec, block production](https://github.com/w3f/polkadot-spec/blob/main/docs/sect-block-production.md);
 GRANDPA from [Stewart and Kokoris-Kogia, GRANDPA](https://arxiv.org/abs/2007.01560);
 ML-DSA from [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final); FN-DSA from the
 [Falcon specification](https://falcon-sign.info/); the VRF from
@@ -146,6 +146,17 @@ standard PQ VRF to put in its place, and forking BABE means maintaining a fork o
 engine. Aura has no VRF, but switching consensus engines on a live chain is a migration of its own,
 and `ShouldEndSession`, `FindAuthor` and offences depend on BABE. Adding a signature beside BABE's
 leaves BABE's code untouched.
+
+**How the crates relate.** The PQ seal is BABE-specific, and the dependency runs one way.
+`sc-consensus-babe` does not depend on `sc-consensus-pq-seal` and is unchanged. `sc-consensus-pq-seal`
+depends on `sp-consensus-babe`. It reads the BABE pre-digest for the slot and authority index, and
+`PqSealBlockImport` wraps `BabeBlockImport` and relies on BABE's verifier popping the BABE seal
+first. `pallet-pq-seal` also depends on `sp-consensus-babe` and stores seal keys in the validator
+order `pallet_babe` receives. The node wires both wrappers in its service (`src/service.rs`;
+kitchensink `substrate/bin/node/cli/src/service.rs`). `sc-consensus-grandpa` does not use the PQ
+seal. A GRANDPA vote is not a block header and has no digest for a second signature, so GRANDPA
+changes its key type to the hybrid instead (§0.6). Another block-authoring engine such as Aura
+would need its own pre-digest parsing and import wrapper.
 
 **Authoring**, in `PqSealProposerFactory` (`substrate/client/consensus/pq-seal/src/lib.rs:69`) (a wrapper around the block proposer):
 
@@ -323,9 +334,10 @@ part of this work. With FN-DSA-512 the hybrid key is 929 B, the signature 730 B,
 stopped, finality needed the attacker's vote: it stayed stuck for 75 s, and resumed within a minute
 once the same validator ran the honest binary.
 
-**Not done.** A live chain cannot switch types in place: the authority list in storage, the
+**Live switch.** A live chain cannot switch types in place: the authority list in storage, the
 `ScheduledChange` digest, stored justifications and the node's GRANDPA database all change
-encoding. §3.4 lists the two migration options; neither is built.
+encoding. §3.10 compares two migrations; option (a), a forced change to the hybrid keys at a
+session boundary, is built and rehearsed on kitchensink and Polymesh local nets (§6).
 
 ### 0.7 How do PQ keys reach the runtime and the keystore?
 
@@ -359,7 +371,7 @@ FN-DSA. Phase 6 must report signing and key loading separately.
 This part answers what heartbeats protect and why they got a plain PQ key, not a hybrid one.
 
 `pallet_im_online`'s key type is a runtime parameter, so the change is one line: both runtimes
-use `pallet_im_online::ml_dsa65::AuthorityId` (`fn_dsa512` under `pq-fn-dsa`). The `heartbeat`
+use `pallet_im_online::ml_dsa65::AuthorityId` (`fn_dsa512` under `fn-dsa`). The `heartbeat`
 call takes the signature boxed, so the 3,309 B signature does not grow every `RuntimeCall`. The offchain worker signs each heartbeat through
 the ML-DSA sign host function, and `validate_unsigned` (`substrate/frame/im-online/src/lib.rs:494`) verifies it, so a heartbeat included in a
 block is one whose signature passed. The local net included heartbeats in blocks.
@@ -494,21 +506,34 @@ over 64 seeds).
 | ed25519 + ML-DSA-65 | 60.1 µs | 177 µs | 71.6 µs |
 | ed25519 + FN-DSA-512 | 2.89 ms | 184 µs | 45.6 µs |
 
+The `sp-core` features `pq-simd128` and `pq-simd256` select libcrux's runtime-dispatched NEON and
+AVX2 backends. Both are off by default, so every build verifies with the portable backend. On
+Apple silicon the NEON backend measured no verify change (42.7 µs against 42.1 µs portable for
+ML-DSA-65), since only the Keccak and sampling paths are vectorized there. The AVX2 backend
+compiles for x86_64 but no test or bench has run it. libcrux 0.0.13 has no precomputed-verify API
+and re-expands $\hat A$ on every verification; RustCrypto `ml-dsa` 0.1.3 keeps $\hat A$, $\mathrm{NTT}(2^d
+t_1)$ and $tr$ in its `VerifyingKey` (open items below).
+
 **Keystore signing** (`sc-keystore` bench `sign`, `LocalKeystore::sign_with` on a key stored as a
-phrase, as `author_rotateKeys` stores it). Every call re-derives the pair: BIP39 phrase to seed
-(about 0.75 ms for every scheme), then key generation, then signing. The PQ `derive` used to run key
-generation a second time for an empty derivation path; it now returns the pair unchanged.
+phrase, as `author_rotateKeys` stores it). Every call used to re-derive the pair: BIP39 phrase to
+seed (about 0.75 ms for every scheme), then key generation, then signing. The PQ `derive` used to
+run key generation a second time for an empty derivation path; it now returns the pair unchanged.
+`LocalKeystore` now caches derived pairs by (key type, pair type, public key, phrase hash), so a
+repeat signature pays only the phrase file read and signing; the phrase hash keeps a replaced key
+file from being served stale.
 
-| Scheme | Before the `derive` fix | After |
-|---|---|---|
-| ed25519 | 754 µs | 761 µs |
-| ML-DSA-65 | 979 µs | 937 µs |
-| FN-DSA-512 | 9.23 ms | 5.05 ms |
-| ed25519 + ML-DSA-65 | 1.02 ms | 962 µs |
-| ed25519 + FN-DSA-512 | 9.45 ms | 5.19 ms |
+| Scheme | Before the `derive` fix | After | With pair cache |
+|---|---|---|---|
+| ed25519 | 754 µs | 761 µs | 11 µs |
+| ML-DSA-65 | 979 µs | 937 µs | 172 µs |
+| FN-DSA-512 | 9.23 ms | 5.05 ms | 171 µs |
+| ed25519 + ML-DSA-65 | 1.02 ms | 962 µs | 183 µs |
+| ed25519 + FN-DSA-512 | 9.45 ms | 5.19 ms | 184 µs |
 
-FN-DSA key generation time depends on the seed (rejection sampling); the fixed dev phrase gives a
-slower key than the 64-seed average.
+The first two columns are criterion medians on an Apple M3 Max; the pair-cache column is the same
+bench on Apple silicon after the change, where signing itself is now the whole cost (raw sign is
+177–187 µs for every PQ scheme above). FN-DSA key generation time depends on the seed (rejection
+sampling); the fixed dev phrase gives a slower key than the 64-seed average.
 
 **Justification signature checks** (`sp-consensus-grandpa` bench `justification`:
 `check_message_signature` on $t$ precommits).
@@ -530,11 +555,11 @@ from the tables above; GRANDPA traffic and verification scale linearly in $N$.
 | Header (about 100 B fixed fields plus digest) | about 230 B | about 3,550 B | about 900 B |
 | Seal bytes per day / per year | none | 47.75 MB / 17.4 GB | 9.69 MB / 3.5 GB |
 | Seal against the 10 MiB block length | none | 0.032% | 0.006% |
-| Author: seal signature through the keystore | none | 0.94 ms | 5.05 ms |
+| Author: seal signature through the keystore (pair cache) | none | 0.17 ms | 0.17 ms |
 | Import: seal check (one PQ verify) | none | 43 µs | 16 µs |
 | GRANDPA votes received per node | 4.4 KB/s | 178 KB/s | 56 KB/s |
 | GRANDPA: verify $2(N-1)$ votes per round | 5.6 ms | 14.2 ms | 9.0 ms |
-| GRANDPA: sign 2 votes per round (keystore) | 1.5 ms | 1.9 ms | 10.4 ms |
+| GRANDPA: sign 2 votes per round (keystore, pair cache) | 0.02 ms | 0.37 ms | 0.37 ms |
 | Stored justifications per day | 0.25 MB | 10.2 MB | 3.2 MB |
 | Warp-sync proof per set change (justification + `ScheduledChange`) | 13 KB | 561 KB | 207 KB |
 | Heartbeat signatures per session | 6.4 KB | 331 KB | 67 KB |
@@ -542,42 +567,162 @@ from the tables above; GRANDPA traffic and verification scale linearly in $N$.
 The header does not count against the block length limit, so the seal costs bandwidth and storage,
 not extrinsic capacity. In time, the largest PQ item per slot is GRANDPA vote verification:
 14.2 ms in a 6 s slot (0.24%), which is spread over the round as votes arrive. The seal adds one
-keystore signature to proposing and one verify to import; the import path also makes two runtime
-calls (`seal_required`, `seal_key`), not measured. A full node grows by the seal bytes per day
-plus the stored justifications; an archive node keeps both forever.
+keystore signature to proposing and one verify to import; each also makes one runtime call
+(`seal_key`, which returns `SealRequired` with the key). Through the node's compiled wasm executor
+on the CI `local` state at block 1, Apple M3 Max, median of 2,000 calls, with $N$ keys in both
+`Authorities` and `NextAuthorities` (`seal_key_wasm_call_time` in Polymesh `src/pq_tests.rs`):
+
+| `seal_key` | $N = 4$ | $N = 100$ |
+|---|---|---|
+| Slot in the current epoch (`Authorities`) | 398 µs | 505 µs |
+| Slot past the current epoch (`NextAuthorities`) | 396 µs | 520 µs |
+
+`Core_version` on the same state takes 398 µs, so at $N = 4$ the call costs what any runtime call
+costs, and decoding the whole key set (open items below) adds 107 to 124 µs at $N = 100$. Absolute
+times move with machine load: a run on a loaded machine gave 589 and 773 µs on the current set
+against 586 µs for `Core_version`. A full node grows by the
+seal bytes per day plus the stored justifications; an archive node keeps both forever.
+
+**Verification paths.** Gossip votes, commit messages and catch-up messages verify against the
+current set only (`is_valid_message_signature_with_buffer` in `sp-consensus-grandpa`), so a bad
+signature costs one verify. Justification import keeps the retry with the previous set id, so an
+invalid precommit there costs two. The runtime verifies a hybrid signature in one host call
+(`ed25519_ml_dsa65_verify`, `ed25519_fn_dsa512_verify` in `sp-io`). ImOnline's `validate_unsigned`
+decodes every id in `Keys` to read one, and the whole list is in the storage proof (the
+$1{,}952 k$ B term in the heartbeat benchmark below); a per-index map would read and prove one id
+and needs a migration (TODO in `pallet-im-online`).
+
+PQ account signatures (the PQ accounts work in polymesh-api's `polymesh-signatures`) verify in
+wasm through `DefaultPqVerifier`, so libcrux's ML-DSA verifier and `fn-dsa-vrfy` are compiled into
+the runtime. Host verification is parked. The local polymesh-api clone has an uncommitted branch
+`pq-host-verify` at `06cb747` (the commit Polymesh's lock pins) with a `pq-host-verify` feature,
+under which `DefaultPqVerifier` calls the `sp_io` host functions `ml_dsa65_verify_with_context`,
+`ml_dsa87_verify_with_context` (added to the SDK) and `fn_dsa512_verify_with_context`, and a
+`PurePqVerifier` that verifies in wasm under every feature set. The host functions run the same
+libcrux 0.0.13 and `fn-dsa-vrfy` 0.4 code with the same 255-byte context limit. Wired into
+Polymesh, the develop runtime had no ML-DSA or FN-DSA code left and an equivalence test of both
+paths passed on valid, altered and malformed inputs for all three schemes. Polymesh is not wired
+to it: the wiring needs a `[patch."https://github.com/PolymeshAssociation/polymesh-api"]` entry
+pointing at the clone (a `[patch.crates-io]` entry does not apply to a git dependency) and the
+feature plus `sp-io`'s `ml-dsa-65`, `ml-dsa-87` and `fn-dsa-512` in `primitives`.
+
+**GRANDPA message size limit.** A catch-up message carries every prevote and precommit of the last
+completed round, at most two of each per voter. With the classical 1 MiB notification limit a
+hybrid ML-DSA catch-up stops fitting at $N = 98$ (1,078,600 B at $N = 100$), a hybrid FN-DSA one
+at $N = 310$, and a commit at $N = 194$ and $N = 618$. `sc-consensus-grandpa` sizes the limit as
+`MAX_NOTIFICATION_SIZE`: at least 1 MiB, and room for a catch-up from `MAX_CATCH_UP_VOTERS` (256)
+voters that each equivocated once in both phases. That is 1 MiB classical, 5.31 MiB hybrid ML-DSA
+and 1.70 MiB hybrid FN-DSA. Every node checks inbound notifications against its own limit, so all
+nodes of a network need the change; the integration test `tests/notification_size.rs` checks the
+bound under each key type.
+
+**Open performance items.** Found in code, not built. Sizes are for $N = 100$ with hybrid ML-DSA,
+computed, not measured.
+
+| Item | Cost | Possible change |
+|---|---|---|
+| `write_voter_set_state` re-encodes the last two completed rounds with all their votes, and the voter list, at proposed, prevoted, precommitted, completed and concluded | About 2.4 MB per write, about 10 MB per round against 0.25 MB classical | Store completed rounds under their own key, written at completion only |
+| `write_concluded_round` stores every concluded round's votes under `grandpa_concluded_rounds` ++ round number and never deletes them; nothing reads them. Round numbers restart with each authority set, so a node keeps one set's worth ([#13287](https://github.com/paritytech/polkadot-sdk/issues/13287)) | About 1.08 MB per round against 26 KB classical. Mainnet runs about 4.2 rounds per block and changes set about daily, so about 63 GB per node against 1.6 GB classical | Parked: backport upstream's removal of the write, [polkadot-sdk#14045](https://github.com/paritytech/polkadot-sdk/pull/14045) (in `stable2612`; this fork is on `stable2603`). Records already on disk stay |
+| `update_best_justification` rewrites the best justification on every finalized block | 361 KB per finalization against 8.9 KB classical | Write it less often, or point at the stored justification |
+| `pallet_pq_seal::seal_key` decodes the whole seal key set to return one key, on every proposed and imported block (TODO in `pallet-pq-seal`) | 195 KB decoded in wasm per call (FN-DSA 90 KB) | A per-index storage map (migration), or a client cache by epoch and authority index |
+| A precommit is verified as a gossip vote and again inside the commit (`check_compact_commit`); catch-up re-verifies seen votes | About 67 hybrid verifies, 4.8 ms, per commit | A cache of verified (set id, round, message, signature, id) |
+| Per-key verify state | ML-DSA-65 verify with a cached RustCrypto `VerifyingKey` 26.5 µs, against 69 µs decoding the key each time and 50 µs for libcrux (scratch bench, minimum of 40 runs, loaded machine) | Cache decoded verifying keys per authority in the native host functions; keep the libcrux/RustCrypto differential tests passing |
+| Justification, warp-sync and catch-up checks verify their votes one after another | $t$ verifies per justification on one core | Verify in parallel |
+| The authority id is in every vote (37% of a precommit) | See the vote and justification sizes | Refer to voters by index (`finality-grandpa` wire change) |
+| `KeyOwner` in `pallet-session` uses `Twox64Concat` over the raw public key | About 2 KB storage keys per ML-DSA or hybrid session key | Hash the key (migration) |
+| The FN-DSA hybrid verifies ed25519 (28.4 µs) before FN-DSA (15.7 µs) | A bad signature costs the slower half first | Verify FN-DSA first |
+| BABE's `check_equivocation` stores sealed headers | +3,316 B per slot in the aux rotation | None needed; the seal is the equivocation evidence |
+| Keystore signing reads the key file and hashes the phrase; listing PQ public keys opens every key file | About 11 µs per signature; one directory read per ImOnline offchain run | Cache the phrase hash by file modification time |
+| The runtime wasm links PQ verification: Polymesh verifies PQ account signatures in wasm through `polymesh_signatures::DefaultPqVerifier`. The kitchensink genesis presets also derive PQ dev keys from seeds in wasm, as upstream does for sr25519 | Wasm size, and wasm-speed verification of PQ account signatures | Host verification, parked (above) |
 
 **ML-DSA-65 vs FN-DSA-512.** FN-DSA is 3.2 times smaller per vote and justification, 2.1 times
 per authority id (so per `ScheduledChange`) and 4.9 times in the seal, and its hybrid verifies 36%
-faster. Raw signing costs the same. Key generation is 48 to 59 times slower, and the keystore pays
-it on every signature: 5.19 ms per hybrid FN-DSA vote against 0.96 ms for hybrid ML-DSA, and
-5.05 ms per plain FN-DSA seal against 0.94 ms for plain ML-DSA. Per 6 s block that is one seal
+faster. Raw signing costs the same. Key generation is 48 to 59 times slower, and the keystore used
+to pay it on every signature: 5.19 ms per hybrid FN-DSA vote against 0.96 ms for hybrid ML-DSA,
+and 5.05 ms per plain FN-DSA seal against 0.94 ms for plain ML-DSA. Per 6 s block that is one seal
 signature for the author and two or three vote signatures per validator, so neither scheme's
-signing time limits block production; a keystore that caches loaded pairs would remove both the
-key generation and the phrase stretching.
+signing time limits block production. The pair cache removes the key generation and the phrase
+stretching from signing (table above), leaving one raw signature per seal or vote.
 
-**Local nets** (4 validators on one machine, 3 s slots; `pq-measure.py metrics` over 120 s from
-each node's Prometheus endpoint, mean of the four nodes, two runs per build agreeing within
-0.1 ms and 1%). The classical column runs the `pqc-upstream` runtime on a 4-validator spec; the PQ
-columns run the kitchensink with hybrid GRANDPA and 1-minute epochs.
+**Local nets** ($N$ validators on one Apple M3 Max, 3 s slots; `pq-measure.py metrics` over 120 s
+from each node's Prometheus endpoint after 60 s of warm-up, mean of the $N$ nodes, two runs per
+build at $N = 8$ and 16). The classical column runs the `pqc-upstream` node and runtime; the PQ
+columns run the kitchensink with hybrid GRANDPA and 1-minute epochs. At $N = 4$ the spec is `local`
+(`pq-local-net.sh --prometheus`). Above 4 it is `local` extended to $N$ stakers, each node's session
+keys from `author_rotateKeys` through `pq-session-keys.py`, nodes started with the
+`pq-local-net.sh` arguments. Finality lag is best minus finalized height, sampled every second on
+every node; round duration is the window over the number of GRANDPA rounds.
 
-| Per node | Classical | ed25519 + ML-DSA-65 | ed25519 + FN-DSA-512 |
-|---|---|---|---|
-| Block verification and import, mean | 2.71 ms | 3.13 ms | 2.55 ms |
-| GRANDPA notifications sent per round | 4.2 KB | 149 KB | 47 KB |
-| GRANDPA notifications sent per second | 3.1 KB/s | 110 KB/s | 35 KB/s |
-| Justification, 3 / 4 precommits | 442 / 574 B | 16,225 / 21,618 B | 5,131 / 6,826 B |
+| Per node | $N$ | Classical | ed25519 + ML-DSA-65 | ed25519 + FN-DSA-512 |
+|---|---|---|---|---|
+| Block verification and import, mean | 4 | 2.71 ms | 3.13 ms | 2.55 ms |
+| | 8 | 2.47 ms | 3.01 ms | 2.96 ms |
+| | 16 | 2.36 ms | 3.43 ms | 2.84 ms |
+| GRANDPA notifications sent per round | 4 | 4.2 KB | 149 KB | 47 KB |
+| | 8 | 14.0 KB | 500 KB | 161 KB |
+| | 16 | 32.8 KB | 1,201 KB | 380 KB |
+| GRANDPA notifications sent per second | 4 | 3.1 KB/s | 110 KB/s | 35 KB/s |
+| | 8 | 10.4 KB/s | 371 KB/s | 120 KB/s |
+| | 16 | 24.3 KB/s | 886 KB/s | 280 KB/s |
+| Justification, $t$ precommits / largest seen (its precommits) | 4 ($t = 3$) | 442 / 574 B (4) | 16,225 / 21,618 B (4) | 5,131 / 6,826 B (4) |
+| | 8 ($t = 6$) | 838 / 1,102 B (8) | 32,404 / 43,190 B (8) | 10,216 / 13,606 B (8) |
+| | 16 ($t = 11$) | 1,498 B | 59,369 / 75,548 B (14) | 18,691 B |
+| Finality lag, mean (max) | 4 | 2.46 (3) blocks | 2.52 (4) blocks | 2.46 (3) blocks |
+| | 8 | 2.32 (3) blocks | 2.42 (3) blocks | 2.53 (3) blocks |
+| | 16 | 2.41 (3) blocks | 2.30 (3) blocks | 2.48 (3) blocks |
+| GRANDPA round duration | 4, 8, 16 | 1.34–1.36 s | 1.35–1.36 s | 1.35–1.36 s |
 
-The import times differ by more than the seal's one verify (16 to 43 µs), and FN-DSA imports faster
-than classical, so the row compares runtimes, not the seal. GRANDPA traffic is 36 and 11 times the
-classical traffic, against 40.9 and 12.8 times for one signed vote. A round lasts about 1.35 s.
+The $N = 4$ import, traffic and justification rows are from earlier runs; one later run per build
+reproduced the traffic and justifications within 1%, gave 2.46, 2.94 and 2.62 ms for import, and
+gave the $N = 4$ lag and round rows. Traffic of the two runs at $N = 8$ and 16 agrees within 2%;
+import time within 0.18 ms, except 3.23 and 3.62 ms for ML-DSA-65 at $N = 16$.
+The import times differ by more than the seal's one verify (16 to 43 µs), and FN-DSA imports
+faster than classical at $N = 4$, so the row compares runtimes, not the seal. GRANDPA traffic is
+36, 36 and 37 times the classical traffic for ML-DSA-65 at $N = 4$, 8 and 16, and 11, 12 and 12
+times for FN-DSA-512, against 40.9 and 12.8 times for one signed vote; it grows faster than $N$
+because every node relays to every peer. Each justification precommit adds 132, 5,393 and 1,695 B,
+as computed. Finality lag and round duration do not move with $N$ or the scheme: rounds are paced
+by GRANDPA's gossip timer, and vote verification on one machine does not reach it. The 16 nodes of
+a net used under 1.4 cores of 16 in total, and no node logged an error line.
 
-**Runtime benchmarks** (ML-DSA-65 runtime, `benchmark pallet --steps 10 --repeat 20`, compiled
-wasm): `pallet_session::set_keys` 290 µs with 8 reads, 8 writes and a 2,633 B proof;
+**Runtime benchmarks** (kitchensink ML-DSA-65 runtime, `benchmark pallet --steps 10 --repeat 20`,
+compiled wasm): `pallet_session::set_keys` 290 µs with 8 reads, 8 writes and a 2,633 B proof;
 `pallet_im_online::validate_unsigned_and_then_heartbeat` $88.4 + 1.60 k$ µs with a
-$363 + 1{,}952 k$ B proof, $k$ the number of ImOnline keys. No classical benchmark ran on this
-machine; Polymesh's committed sr25519 weights (AMD EPYC-Milan) are 293 µs and $98.9 + 0.036 k$ µs.
+$363 + 1{,}952 k$ B proof, $k$ the number of ImOnline keys. Polymesh's committed sr25519 weights
+(AMD EPYC-Milan) are 293 µs and $98.9 + 0.036 k$ µs.
 
-Not measured: local nets above $N = 4$.
+The Polymesh develop runtime, same settings, on an idle Apple M3 Max. The classical column is
+`develop` at the merge base `5823de6d`; the PQ columns are `pqc-consensus` with `pq-hybrid` and with
+`pq-fn-dsa`. Two passes agreed within 1%.
+
+| Benchmark | Checks | Classical | ed25519 + ML-DSA-65 | ed25519 + FN-DSA-512 |
+|---|---|---|---|---|
+| `pallet_grandpa::check_equivocation_proof` | Two vote signatures | 56 µs | 145 µs | 90 µs |
+| `pallet_babe::check_equivocation_proof` | Two sr25519 header seals | 62 µs | 62 µs | 62 µs |
+| `pallet_pq_seal::check_equivocation_pq_seals` | Two PQ header seals | none | 94 µs | 37 µs |
+| `pallet_session::set_keys` | Session key proofs | 167 µs, 648 B proof | 305 µs, 2,583 B proof | 208 µs, 1,602 B proof |
+| `pallet_im_online::validate_unsigned_and_then_heartbeat` | One heartbeat signature | $69.4 + 0.017 k$ µs, $329 + 32 k$ B proof | $112 + 1.54 k$ µs, $329 + 1{,}952 k$ B proof | not run |
+
+At $k = 1$ the heartbeat takes 46 µs classical and 66 µs ML-DSA-65; the $k$ term is decoding the
+whole `Keys` list. An earlier pass of the same `pq-hybrid` binary on a loaded machine gave 200, 82
+and 129 µs for the first three rows and $89.3 + 1.69 k$ µs for the heartbeat, about 1.35 times the
+idle values; the kitchensink figures above and its classical 68 and 75 µs come from that pass. A
+GRANDPA report's proof check costs 2.6 times the classical one with ML-DSA-65 and 1.6 times with
+FN-DSA-512. A BABE report in PQ mode checks the PQ seals of both headers
+(`PqBabeEquivocationReportSystem`) and two membership proofs (`PqKeyOwnerProofSystem::check_proof`:
+the BABE and the `pqsl` key), against one classically.
+
+Applied in Polymesh: `pallets/weights/src/pallet_im_online.rs` from the loaded heartbeat pass
+($84 + 1.87 k$ µs); `pallets/weights/src/pallet_babe.rs` (hand-written) doubles the membership-proof
+term and adds 129 µs, the loaded ML-DSA-65 value, for every build; `pallet_grandpa` uses
+`polymesh_weights::pallet_grandpa::SubstrateWeight` in all three runtimes, whose proof-check term
+follows the GRANDPA key length: 95 µs (the upstream ed25519 value), 145 µs for ed25519 + ML-DSA-65,
+90 µs for ed25519 + FN-DSA-512, and a compile error for any other key type. The PQ terms are M3 Max
+times while the classical term is the upstream reference-machine value (56 µs here), so the hybrid
+terms are low by that ratio on reference hardware.
+
+Not measured: local nets across machines, where latency and bandwidth limits apply; the
+FN-DSA-512 heartbeat benchmark.
 
 ### 0.12 Where is each piece in the code?
 
@@ -592,6 +737,7 @@ branch (§2.4).
 | Seal key sets, `SealRequired`, report guards | `frame/pq-seal` (`equivocation.rs` for reports) | `pallets/runtime/common/src/runtime.rs`, `PqSeal` in each runtime |
 | Proposer and import wrappers | `client/consensus/pq-seal` | `src/service.rs` |
 | Hybrid GRANDPA switch | `primitives/consensus/grandpa` feature `pq-hybrid` | root and runtime feature `pq-hybrid` |
+| GRANDPA live migration (§3.10) | `frame/grandpa` (`PqSwitchSession`, `migrations.rs`), `client/consensus/grandpa` (`aux_schema.rs`, `import.rs`, `lib.rs`) | `pq_upgrade`, `pq_grandpa_switch` in `pallets/runtime/common/src/runtime.rs` |
 | ImOnline PQ keys | `frame/im-online` modules `ml_dsa65`, `fn_dsa512` | `pallets/runtime/common/src/runtime.rs` |
 | Chain spec keys | | `src/chain_spec/common.rs` |
 | Local net | `bin/node/scripts/pq-local-net.sh` | `scripts/pq-local-net.sh`, `scripts/pq-insert-keys.py` |
@@ -703,7 +849,7 @@ Success criteria, on both targets:
 
 ### 2.3 polkadot-sdk `pqc-consensus-new`
 
-Branch on top of `pqc-upstream` (`6255f11e`); Polymesh locks `510ad32d`.
+Branch on top of `pqc-upstream` (`6255f11e`); Polymesh locks `244e7b88`.
 
 | Crate | Adds | Features |
 |---|---|---|
@@ -711,14 +857,16 @@ Branch on top of `pqc-upstream` (`6255f11e`); Polymesh locks `510ad32d`.
 | `sp-crypto-hashing` | `sha2_512` for the RFC 10073 representative | |
 | `sp-io` | `<hybrid>_{public_keys,generate,sign}`, `{ml_dsa65,fn_dsa512}_verify_with_context` | same as `sp-core` |
 | `sp-keystore`, `sc-keystore` | `<hybrid>_{public_keys,generate_new,sign}`, `sign_with` arms for `em65`, `ef51` | same as `sp-core` |
-| `sp-application-crypto` | `ml_dsa65`, `fn_dsa512`, `ed25519_ml_dsa65`, `ed25519_fn_dsa512` with `RuntimePublic` (§3.5) | `ml-dsa-65`, `fn-dsa-512`, the two hybrid features |
+| `sp-application-crypto` | `ml_dsa65`, `fn_dsa512`, `ed25519_ml_dsa65`, `ed25519_fn_dsa512` with `RuntimePublic` (§3.5); `placeholder_public` for upgrade placeholders (§3.10) | `ml-dsa-65`, `fn-dsa-512`, the two hybrid features |
 | `sp-consensus-pq-seal` (new) | Key type and engine id `pqsl`, `SIGNING_TAG`, `signing_payload`, `PqSealApi` | `fn-dsa` |
 | `pallet-pq-seal` (new) | `Authorities`, `NextAuthorities`, `SealRequired`, `set_seal_required` (`AdminOrigin`), `OneSessionHandler`; `equivocation` module (§3.7) | `fn-dsa` |
 | `sc-consensus-pq-seal` (new) | `PqSealProposerFactory`, `PqSealBlockImport` (§3.3) | `fn-dsa`, `pq-attack`, `pq-attack-unsealed` |
-| `sp-consensus-grandpa`, `pallet-grandpa` | Hybrid `AuthorityId`, `sign_message` through `sign_with` (§3.4) | `pq-hybrid`, `pq-hybrid-fn-dsa`, `pq-attack` |
+| `sp-consensus-grandpa`, `pallet-grandpa` | Hybrid `AuthorityId` under `grpq`, `sign_message` through `sign_with` (§3.4); `classical` and `hybrid` key modules, `HybridKeyHandler`, `PqSwitchSession`, `migrations::SwitchToHybrid` (§3.10) | `hybrid-ed25519-ml-dsa-65`, `pq-hybrid`, `pq-hybrid-fn-dsa`, `pq-attack` |
 | `pallet-im-online` | `ml_dsa65`, `fn_dsa512` app modules (§3.6) | `ml-dsa-65`, `fn-dsa-512` |
-| `sc-consensus-babe`, `sc-consensus-grandpa` | Sealed headers in node-built BABE reports; no GRANDPA report for two signatures on one vote (§3.7) | |
-| Kitchensink runtime and node | `PqSeal`, `pq_seal` session key, hybrid GRANDPA, ML-DSA ImOnline, PQ-checked BABE reports, `pq_upgrade` migration | `pq-hybrid`, `pq-fn-dsa`, `pq-attack`, `pq-attack-unsealed`, `fast-epochs` |
+| `sc-consensus-babe`, `sc-consensus-grandpa` | Sealed headers in node-built BABE reports; no GRANDPA report for two signatures on one vote (§3.7); with hybrid keys the bootstrap set, aux schema 4, the runtime set id for forced changes and `/grandpa/2` (§3.10) | `pq-hybrid` (`sc-consensus-grandpa` tests only) |
+| `sc-consensus-beefy` | Voter state starts at the oldest session boundary when the state at BEEFY genesis is pruned (§3.10) | None |
+| `pallet-session` | `historical::SessionSigningKeys`: each validator's raw session keys for the current and the queued session, written when the session is planned; the session root, `prove` and `current_session_keys_of` read them (§3.10) | None |
+| Kitchensink runtime and node | `PqSeal`, `pq_seal` session key, hybrid GRANDPA, ML-DSA ImOnline, PQ-checked BABE reports, `pq_upgrade` migration; `grandpa_pq` key in the default build and `pq_grandpa_switch` in the `pq-hybrid` build (§3.10) | `pq-hybrid`, `pq-fn-dsa`, `pq-attack`, `pq-attack-unsealed`, `fast-epochs` |
 
 Scripts in `substrate/bin/node/scripts/`: `pq-local-net.sh` (`-n`, `--no-pq-seal NAMES`,
 `--classical --bin PATH` for the baseline, `--prometheus` for metrics on port 9615+i),
@@ -726,7 +874,8 @@ Scripts in `substrate/bin/node/scripts/`: `pq-local-net.sh` (`-n`, `--no-pq-seal
 item), `pq-measure.py` (header digest sizes; `justifications PORT N` over
 `grandpa_subscribeJustifications`; `metrics SECONDS PORT...` for import time and GRANDPA traffic)
 and `pq-net.py` (`spec`, `upgrade`, `rotate`, `enforce`, `watch` and `status` for the phase 7
-upgrade; `join`, `chill`, `force-era` and `validators` for set changes; `report-babe VICTIM` for a
+upgrade; `keys` for placeholder or real PQ keys in `NextKeys` and `grandpa` for the runtime and
+node GRANDPA state of the §3.10 switch; `join`, `chill`, `force-era` and `validators` for set changes; `report-babe VICTIM` for a
 forged BABE report). The runtime's `pq_upgrade` module holds the classical-to-PQ session-key
 migration, and `substrate/bin/node/testing/examples/pq_tx.rs` signs the scripts' extrinsics. The
 runtime tests in `substrate/bin/node/runtime/src/pq_tests.rs` cover §3.7 reports.
@@ -735,18 +884,20 @@ runtime tests in `substrate/bin/node/runtime/src/pq_tests.rs` cover §3.7 report
 
 Branch `pqc-consensus`. Every polkadot-sdk dependency, including the four
 `[patch.crates-io]` redirects (`sp-core`, `sp-io`, `sp-runtime`, `sp-crypto-hashing`), is a git
-dependency on branch `pqc-consensus-new`, locked at `510ad32d`.
+dependency on branch `pqc-consensus-new`, locked at `244e7b88`.
 
 - **Runtimes** (develop, testnet, mainnet; shared config in `pallets/runtime/common`): `PqSeal` at
   pallet index 24 (genesis key `pqSeal`), `pq_seal` in `SessionKeys`, `PqSealApi`. ImOnline on
-  `ml_dsa65` (`fn_dsa512` under `pq-fn-dsa`). GRANDPA hybrid under `pq-hybrid` / `pq-fn-dsa`. BABE
+  `ml_dsa65` (`fn_dsa512` under `fn-dsa`). GRANDPA hybrid under `pq-hybrid` / `pq-fn-dsa`. BABE
   reports through `PqBabeEquivocationReportSystem` over `PqKeyOwnerProofSystem<Historical>`;
-  `generate_key_ownership_proof` finds the offender's `pqsl` key through `Session::load_keys`. BEEFY
-  in `RejectInPqMode`, and GRANDPA too with neither feature. The develop runtime has two
-  `define_benchmarks!` lists that differ only in `pallet_grandpa`, which has no benchmarks under
-  hybrid keys.
-- **Features.** Root `pq-hybrid`, `pq-fn-dsa`, `pq-attack` (§3.9). Each runtime crate and
-  `pallets/runtime/tests` forward `pq-hybrid` and `pq-fn-dsa`.
+  `generate_key_ownership_proof` finds the offender's `pqsl` key with
+  `Historical::current_session_keys_of`. BEEFY
+  in `RejectInPqMode`, and GRANDPA too with neither feature. The develop runtime benchmarks
+  `pallet_grandpa` under every key feature, and `pallet_pq_seal`. Weights (§0.11):
+  `pallet_im_online`, `pallet_babe` and `pallet_grandpa` take theirs from `pallets/weights`;
+  GRANDPA's proof-check term is picked by the length of `pallet_grandpa::AuthorityId`.
+- **Features.** Root `pq-hybrid`, `fn-dsa`, `pq-fn-dsa`, `pq-attack` (§3.9). Each runtime crate
+  and `pallets/runtime/tests` forward `pq-hybrid`, `fn-dsa` and `pq-fn-dsa`.
 - **Node.** `src/service.rs` wraps the proposer in `PqSealProposerFactory` and the BABE import in
   `PqSealBlockImport`. `src/chain_spec/common.rs` builds the `pqsl` and PQ ImOnline keys. Both
   `local` specs have 4 validators and `c = (1, 4)`.
@@ -754,9 +905,11 @@ dependency on branch `pqc-consensus-new`, locked at `510ad32d`.
   genesis validators.
 - **Upgrade from the classical runtime.** `pq_upgrade::AddPqSessionKeys` in
   `pallets/runtime/common/src/runtime.rs`, set as `frame_system::Config::SingleBlockMigrations` in
-  all three runtimes: the kitchensink migration with Polymesh's five classical keys. Test
-  `pq_upgrade_test`. The migration and its test are compiled only without `pq-hybrid` / `pq-fn-dsa`;
-  a hybrid-GRANDPA upgrade needs the §3.10 migration instead. `examples/pq_tx.rs` signs a
+  all three runtimes: the kitchensink migration with Polymesh's five classical keys, from the
+  `develop` keys to `SessionKeys` with the PQ ImOnline, seal and `grandpa_pq` keys (§3.10). Tests
+  in `pq_upgrade_test`. Compiled only without `pq-hybrid` / `pq-fn-dsa`, so in the default and
+  `fn-dsa` builds. Under `pq-hybrid` and `pq-fn-dsa` the migrations are `pq_grandpa_switch::SwitchGrandpaKeys` and `pallet_grandpa`'s `SwitchToHybrid`
+  (`SwitchDelay` 3 sessions), tested in `pq_grandpa_switch_test`. `examples/pq_tx.rs` signs a
   develop-runtime extrinsic for every `pq-net.py` call except `bond` (`set-code`,
   `seal-required`, `set-keys`, `force-new-era`, `validate`, `chill`, `report-babe`), so
   polkadot-sdk `pq-net.py` drives a Polymesh net through `PQ_BIN` and `PQ_TOOL`.
@@ -866,12 +1019,14 @@ The scheme is fixed only in `sp-consensus-grandpa` (`app_crypto!` and `sign_mess
   `sign_message` (`substrate/primitives/consensus/grandpa/src/lib.rs:522`) call `Keystore::sign_with(GRANDPA, AuthorityId::CRYPTO_ID, ..)`. Feature
   `pq-hybrid-fn-dsa` selects the FN-DSA variant. A build enables at most one. The feature changes
   the type for every crate in the build graph, so only the PQ node and runtime enable it.
+  `hybrid-ed25519-ml-dsa-65` and `hybrid-ed25519-fn-dsa-512` give the `hybrid` module, the `grpq`
+  key of the migration (§3.10), without switching `AuthorityId`; with both on it is FN-DSA.
 - Runtime-side verification (equivocation reports, `set_keys` PoP) has no hybrid host function. It
   splits key and signature, builds `M'`, and calls `ed25519_verify` and
   `ml_dsa65_verify_with_context` (or `fn_dsa512_verify_with_context`) with context `Label`.
 - Hybrid guards against an ML-DSA verifier bug before a CRQC exists; libcrux shipped two
   signature-acceptance bugs (research doc §6.11).
-- **Live migration: design only** (§3.10).
+- **Live migration**: §3.10, built and rehearsed.
 
 ### 3.5 PQ application crypto
 
@@ -930,8 +1085,9 @@ evidence signed only with classical keys lets a CRQC slash honest validators. "P
   (`GetSessionNumber`, `GetValidatorCount` from `babe`). The check requires both proofs to resolve to
   the same validator in the same session. `PqKeyOwnerProofSystem<Historical>` (`substrate/frame/pq-seal/src/equivocation.rs:84`) adapts `Historical` to
   this proof type for the inner `pallet_babe::EquivocationReportSystem` (its `P` must have
-  `Proof = T::KeyOwnerProof`, `equivocation.rs:119`). `BabeApi::generate_key_ownership_proof` (`substrate/bin/node/runtime/src/lib.rs:3600`) builds
-  both proofs, finding the validator's `pqsl` key with `Session::load_keys`. `pallet_babe` is
+  `Proof = T::KeyOwnerProof`, `equivocation.rs:119`). `BabeApi::generate_key_ownership_proof` (`substrate/bin/node/runtime/src/lib.rs:3618`) builds
+  both proofs, taking the `pqsl` key that the BABE key's holder signs with in the current session
+  from `Historical::current_session_keys_of`. `pallet_babe` is
   unchanged: `KeyOwnerProof` and `EquivocationReportSystem` are runtime types.
 - An equivocation from before activation carries no PQ seals, so it cannot be reported after.
 - **Node-side detection.** `BabeBlockImport::check_inherents_and_equivocations`
@@ -949,7 +1105,10 @@ evidence signed only with classical keys lets a CRQC slash honest validators. "P
 ### 3.8 Out of scope
 
 - **BEEFY.** Generic over the key type, but consumers such as Ethereum light clients verify ECDSA;
-  each consumer upgrades first. Its offence reports are rejected in PQ mode (§3.7).
+  each consumer upgrades first. Its offence reports are rejected in PQ mode (§3.7). Its ECDSA key
+  stays in `SessionKeys`, carried through both key migrations unchanged. On a fresh v2 node its
+  worker starts at the oldest session boundary it finds, since the state at BEEFY genesis is pruned
+  (§3.10 step 8).
 - **AuthorityDiscovery, Mixnet.** sr25519 fixed in their primitives. Forged records misdirect
   connections and cannot sign blocks.
 - **libp2p** peer identity and Noise.
@@ -978,47 +1137,73 @@ the old one again. That choice separates the two options.
 **Facts from the SDK that constrain the design.**
 - `sc-consensus-grandpa` supports authority-set hard forks: `AuthoritySetHardFork { set_id, block,
   authorities, last_finalized }` passed to `block_import_with_authority_set_hard_forks`, and
-  honoured by warp-sync proofs (`warp_proof.rs`).
+  honoured by warp-sync proofs (`warp_proof.rs`). A hard fork replaces the change announced at one
+  block hash and rejects no other chain, so it pins nothing; chain-spec `forkBlocks` does.
 - The client ignores `ConsensusLog::Pause`/`Resume` digests: `pallet_grandpa::schedule_pause`
   emits one, and the runtime can emit a `ForcedChange` after `note_stalled`, which the voter
-  honours by pausing the old authority set (`sc-consensus-grandpa` `import.rs:654`). Without one,
+  honours by pausing the old authority set (`sc-consensus-grandpa` `import.rs`). Without one,
   the voter does not pause.
-- The aux schema is versioned (`grandpa_schema_version`, now 3, with migrations from 0, 1 and 2),
-  so a version 4 migration has a place to go.
-- A `SessionKeys` with both keys during the transition needs a second key type id (`grpq`), since
-  the classical and hybrid keys both sit under `gran` today.
+- The aux schema is versioned (`grandpa_schema_version`, 3, with migrations from 0, 1 and 2), so a
+  version 4 migration has a place to go.
+- A `SessionKeys` with both keys during the transition needs a second key type id. The hybrid
+  key now sits under `grpq` in every build, and the voter looks its key up by `AuthorityId::ID`.
+- Digests decode with `decode_all`, so an ed25519 and a hybrid build each read the other's
+  GRANDPA digests as absent.
 
-**Option (a): hard switch at one block, never decode the classical era again.**
-1. Runtime upgrade U1, classical GRANDPA: `SessionKeys` gains a hybrid `grpq` key, filled with
-   placeholders by `Session::upgrade_keys`. Validators run a node build that can generate it and
-   call `set_keys`. Independent of seal activation (§0.4).
-2. Readiness: every validator of the next session has a real `grpq` key (an on-chain check).
-3. Root schedules runtime upgrade U2 at block $P$, the first block of a session. U2 is built with
-   hybrid types. Its migration rewrites `Authorities` from the validators' `grpq` keys, increments
-   `CurrentSetId` to $s$, clears `PendingChange`, `NextForced` and `Stalled`, drops the classical
-   key from `SessionKeys`, and emits a `ForcedChange` (delay 0, base $P - 1$) in hybrid encoding.
-4. Node build v2 (hybrid types), released before $P$, behaves as v1 up to $P$ only in block import:
-   - it skips GRANDPA digests it cannot decode in headers below $P$, and verifies no justification
-     below $P$;
-   - its genesis authority provider does not read the classical genesis list; the voter starts at
-     the `ForcedChange` in block $P$;
-   - aux schema v4 drops the classical `grandpa_voters` and `grandpa_completed_round`;
-   - it speaks `/grandpa/2`, so classical and hybrid votes never share a protocol.
-5. Validators switch from v1 to v2 in a window just before $P$; v2 does not vote before $P$.
-   Classical finality stops once more than 1/3 of the weight has switched, and hybrid finality
-   starts once 2/3 of the weight of set $s$ runs v2 past $P$. BABE and the seal keep producing
-   blocks in between. A node still on v1 after $P$ keeps the classical set, so classical commits
-   (forgeable by a CRQC) can finalize blocks on it; only upgraded nodes are protected, as with the
-   seal.
-6. A later v2 release adds the checkpoint `(hash(P), s, authorities)` to the chain spec as an
-   `AuthoritySetHardFork`, so fresh nodes warp-sync from $P$ and full-syncing nodes trust history
-   below $P$ through that hash, as with any warp-sync checkpoint.
+**Option (a), built: switch at a session boundary, never decode the classical era again.** Details,
+code references and the check of each step against the SDK are in
+[pqc-grandpa-migration.md](pqc-grandpa-migration.md).
+1. Node build N1 before U1: ed25519 GRANDPA types with the hybrid host functions and keystore
+   (`hybrid-ed25519-ml-dsa-65` on `sp-io`), since a runtime that carries a hybrid session key
+   imports them.
+2. Runtime upgrade U1, default build: `SessionKeys` gains `grandpa_pq`, the hybrid key under
+   `grpq` (`sp_consensus_grandpa::hybrid`, the same type U2 uses), handled by the no-op
+   `pallet_grandpa::HybridKeyHandler`. From the classical `develop` keys, `AddPqSessionKeys`
+   fills it, the ImOnline and the seal slot with the stash's placeholders. Validators call
+   `author_rotateKeysWithOwner` and `set_keys`, then sudo turns the seal on.
+3. Runtime upgrade U2, `pq-hybrid` build, at any block: `SwitchGrandpaKeys` makes `grandpa_pq`
+   the GRANDPA key and drops the ed25519 one; `pallet_grandpa::migrations::SwitchToHybrid` kills
+   `Authorities`, `PendingChange`, `NextForced` and `Stalled` and sets `PqSwitchSession` to the
+   current session plus `SwitchDelay`. Until then `pallet_grandpa` emits no GRANDPA digest, and
+   the frozen ed25519 set keeps finalizing on N1 nodes.
+4. Readiness, on chain: at the rotation before the switch session, a queued validator whose
+   `grpq` key is still its placeholder postpones the switch by one session (`PqSwitchPostponed`).
+5. At the first block $P$ of the switch session, `on_new_session` marks the set stalled with delay
+   0 and median $P - 1$, so the upstream code schedules a forced change to the validators' hybrid
+   keys and increments `CurrentSetId` to $s$; `on_finalize` emits the `ForcedChange` and writes
+   `Authorities`.
+6. Node build v2 (`pq-hybrid`): before $P$ it holds a bootstrap set, one unforgeable placeholder
+   authority with a paused voter. Aux schema 4 replaces an ed25519 set with it (a hybrid set is
+   kept); a fresh node gets it from the genesis provider when the genesis list does not decode.
+   Classical digests and justifications do not decode and are skipped. At $P$ the forced change
+   applies with set id `current_set_id(parent) + 1`, and a repeat of the same change on a sibling
+   is dropped. Votes travel on `/grandpa/2` with no legacy names. A v2 node whose database
+   already holds $P$ imported by N1 refuses to start until it is reverted below $P$.
+7. Validators restart on v2 during the session before $P$, after the U2 block is classically
+   final. Classical finality stops once more than 1/3 of the weight runs v2; hybrid finality
+   starts once 2/3 of set $s$ does, and its first commit finalizes the gap. A node left on N1
+   keeps the frozen ed25519 set, cannot follow hybrid finality, and accepts classical
+   justifications a CRQC can forge.
+8. Not built: pinning $(P, \mathrm{hash}(P))$ in the chain spec's `forkBlocks` (an
+   `AuthoritySetHardFork` pins nothing), and warp sync from $P$; v2 nodes full-sync. A fresh v2
+   node's first finality notification comes after $P$, past the state of the BEEFY genesis block,
+   so the BEEFY worker starts its voter state at the oldest session boundary it walks over and
+   fetches the older mandatory justifications on demand
+   ([pqc-grandpa-migration.md](pqc-grandpa-migration.md) §5).
 
-Cost: a finality gap while validators switch; GRANDPA history below $P$ kept as opaque bytes;
-equivocation reports for sets below $s$ rejected (`RejectInPqMode` rejects classical GRANDPA
-reports in PQ mode anyway). Code: steps 3 and 4 in `pallet_grandpa`, `pallet_session` and
-`sc-consensus-grandpa` (import, aux schema, genesis provider, protocol name); the node service
-passes the hard fork.
+The FN-DSA path runs the same steps with N1 and U1 built with `fn-dsa` and v2 and U2 with
+`pq-fn-dsa`.
+
+**Reports across the rollout.** Every validator calls `set_keys` after U1, and a GRANDPA report
+built past a set change carries a proof from the old set's last session. Upstream
+`pallet_session::historical` makes every such past-session proof `BadProof` for the rest of the era.
+The fork's `SessionSigningKeys` holds the keys of the current and the queued session, written at
+planning; the session root and `prove` are built from them, so a proof stays valid after later
+`set_keys` calls ([pqc-grandpa-migration.md](pqc-grandpa-migration.md) §5).
+
+Cost: a finality gap while validators switch; GRANDPA history below $P$ kept as opaque bytes and
+unpinned until the `forkBlocks` release; no finality proofs below $P$; equivocation reports for
+sets below $s$ rejected (`RejectInPqMode` rejects classical GRANDPA reports in PQ mode anyway).
 
 **Option (b): tagged-enum key type, mixed sets.** `AuthorityId = enum { Ed25519, Hybrid }`, the
 same for the signature. Old data has no tag, so every place in the list above needs a legacy
@@ -1034,29 +1219,32 @@ and finality never stops. Before it, the set is as forgeable as a classical one.
 
 | | (a) hard switch | (b) mixed sets |
 |---|---|---|
-| Finality gap | Yes, while validators switch builds | No |
-| Rotation | All validators before $P$ | One at a time |
+| Finality gap | Yes, while validators switch builds; 55-60 s in the rehearsals | No |
+| Rotation | All validators before $P$, checked on chain | One at a time |
 | PQ-safe from | Block $P$ | More than 2/3 of the weight hybrid |
 | Legacy decoding | None (old GRANDPA data never decoded) | Six places, chosen by era |
-| Pre-switch history | Trusted by checkpoint hash | Verified |
-| Code size | Small: import skips, aux v4, genesis provider, migration | Large: enum types through runtime, client, warp sync and gossip |
+| Pre-switch history | Unverified; pinned by `forkBlocks` (not built) | Verified |
+| Code size | Moderate: bootstrap set, aux v4, runtime set id, session gate, two key migrations, an N1 node build | Large: enum types through runtime, client, warp sync and gossip |
 
 **Recommendation.** (a). The mixed sets of (b) buy no security before 2/3 of the weight has
 rotated, which (a) requires before $P$ anyway; (b)'s gains are no finality gap and verified
 pre-switch history, at the cost of era-dependent decoding in six places. A finality gap of one
-build switch matches a scheduled node upgrade. Rehearse on the kitchensink, then on Polymesh's
-develop runtime; the seal half of phase 7 is rehearsed (§6).
+build switch matches a scheduled node upgrade. Rehearsed on the kitchensink, and on Polymesh from a
+`develop` chain with ML-DSA-65 and with FN-DSA-512, including forks at $P$ and an equivocation
+offence after the switch (§6).
 
 ### 3.9 Build and tooling
 
 - **One feature switches the scheme.** The PQ key types are Rust types fixed at compile time: the
   `app_crypto!` modules in `sp-consensus-pq-seal` and `sp-consensus-grandpa`, and the runtime's
-  ImOnline `AuthorityId`. `pq-fn-dsa` switches all of them, so one build measures one scheme.
+  ImOnline `AuthorityId`. `fn-dsa` switches the seal, ImOnline and `grpq` keys and `pq-fn-dsa`
+  adds hybrid GRANDPA, so one build measures one scheme.
 - **Hybrid GRANDPA is opt-in per build.** `pq-hybrid` and `pq-hybrid-fn-dsa` change GRANDPA's type
   for every crate in the build graph, and `sp-consensus-grandpa` rejects both together with
   `compile_error!`. So both targets expose root features: `pq-hybrid` (ed25519 + ML-DSA-65),
-  `pq-fn-dsa` (FN-DSA-512 seal and ImOnline, ed25519 + FN-DSA-512 GRANDPA). With neither, GRANDPA
-  stays ed25519 and its report system stays wrapped in `RejectInPqMode` (§3.7).
+  `fn-dsa` (FN-DSA-512 seal, ImOnline and `grpq` keys, ed25519 GRANDPA), `pq-fn-dsa` (`fn-dsa` and
+  ed25519 + FN-DSA-512 GRANDPA). With neither `pq-hybrid` nor `pq-fn-dsa`, GRANDPA stays ed25519
+  and its report system stays wrapped in `RejectInPqMode` (§3.7).
 - **No `--workspace` builds in the SDK.** Feature unification would turn hybrid GRANDPA on for the
   other runtimes in the SDK workspace, which do not build with it. Build `-p staging-node-cli` and
   `-p kitchensink-runtime`.
@@ -1099,13 +1287,14 @@ develop runtime; the seal half of phase 7 is rehearsed (§6).
 | 4 | Hybrid GRANDPA (§3.4) | Built, feature `pq-hybrid` | Built, feature `pq-hybrid` |
 | 4b | ImOnline (§3.6) | Built | Built |
 | 5 | Attacker node (§3.9) | Built, feature `pq-attack` | Built, feature `pq-attack` |
-| 6 | Measurements, ML-DSA vs FN-DSA (§0.11) | Shared SDK benches; header digest measured | Local nets and runtime benchmarks measured |
-| 7 | Live seal activation; GRANDPA migration design | Seal and ImOnline upgrade rehearsed on a live develop chain (§6); GRANDPA migration not built | Seal and ImOnline upgrade rehearsed on a live chain (§6); GRANDPA migration not built |
+| 6 | Measurements, ML-DSA vs FN-DSA (§0.11) | Shared SDK benches; header digest, `seal_key` call and runtime benchmarks (classical, ML-DSA-65, FN-DSA-512) measured; GRANDPA weight by key type | Local nets at $N = 4$, 8 and 16 and runtime benchmarks measured |
+| 7 | Live seal activation; GRANDPA live migration (§3.10) | Seal and ImOnline upgrade rehearsed on a live develop chain; full `develop`-to-hybrid-GRANDPA path rehearsed with ML-DSA-65 and FN-DSA-512, with forks at $P$ and an equivocation offence (§6) | Seal and ImOnline upgrade rehearsed on a live chain; GRANDPA switch built and rehearsed on a live chain (§6) |
 
 Tests not yet run:
-- Phase 6: local nets above $N = 4$; classical `set_keys` and heartbeat benchmarks on the machine
-  that ran the PQ ones.
-- Phase 7: the GRANDPA live migration (§3.10) is designed, not built.
+- Phase 6: local nets across machines; the FN-DSA-512 heartbeat benchmark.
+- Phase 7: warp sync or a `forkBlocks` pin at $P$ (not built); forks at $P$ whose queued keys
+  differ; a live BABE report whose offender rotated keys in the session it equivocated (node unit
+  test only).
 
 ## 5. Ground rules
 
@@ -1143,12 +1332,15 @@ Polymesh and SDK checks:
   seal missing, PQ seal after the BABE seal), `RejectInPqMode`, `PqBabeEquivocationReportSystem`
   (distinct headers pass, replayed header with a re-signed BABE seal rejected, missing or forged
   seal rejected, pass-through outside PQ mode) and `PqKeyOwnerProofSystem::check_proof` (another
-  validator's `pq` proof and a session mismatch rejected). `pallet-im-online` 17 tests under
+  validator's `pq` proof and a session mismatch rejected); with `runtime-benchmarks` 19, adding the
+  `check_equivocation_pq_seals` benchmark. `pallet-im-online` 17 tests under
   `ml-dsa-65` and under `fn-dsa-512`, including a heartbeat signed with the PQ key that
   `validate_unsigned` accepts and rejects with one signature byte flipped; its benchmarks compile.
-  `pallet-grandpa` 27 classical tests, and under `pq-hybrid` and `pq-hybrid-fn-dsa` 5 hybrid
-  equivocation tests: a report with both halves valid is accepted; one with a flipped byte in the
-  ed25519 half, one in the PQ half, votes by two authorities, or two equal votes is rejected.
+  `pallet-grandpa` with `runtime-benchmarks` 26 classical tests, and under `pq-hybrid` and
+  `pq-hybrid-fn-dsa` 11 tests, among them 5 hybrid equivocation tests: a report with both halves
+  valid is accepted; one with a flipped byte in the ed25519 half, one in the PQ half, votes by two
+  authorities, or two equal votes is rejected. Its benchmarks sign the equivocation with a fresh
+  keystore key of the configured scheme, so both benchmarks run under every key feature.
   `pallet-session` 42 tests with `set_keys` taking `Box<T::Keys>`; kitchensink `call_size` passes.
 - SDK: `sc-consensus-babe` 19 tests and `sc-consensus-grandpa` 91 after the §3.7 node-side changes.
   Kitchensink runtime `pq_upgrade_translates_classical_session_keys`, and in `pq_tests.rs` under no
@@ -1162,7 +1354,9 @@ Polymesh and SDK checks:
   `cumulus-pallet-session-benchmarking` and `pallet-collator-selection`'s benchmarks call
   `Box::new` without importing `alloc::boxed::Box`, which `std` builds get from the prelude. Fixed
   in the SDK. Polymesh's develop runtime enables `pallet-session-benchmarking` under
-  `runtime-benchmarks`, so its benchmark wasm needs the fixed SDK (not built).
+  `runtime-benchmarks`; its benchmark wasm builds against the fixed SDK through
+  `scripts/sdk-local-patch.sh` (`cargo build --release --features runtime-benchmarks,pq-hybrid`
+  with `SKIP_PALLET_REVIVE_FIXTURES=1`, since the `pallet-revive` fixtures need `solc`).
 
 Polymesh report tests (`cargo test --release --features ci-runtime --lib pq_tests`, 7 pass with no
 feature and with `pq-hybrid`):
@@ -1300,18 +1494,80 @@ blocks):
   ML-DSA heartbeats (3,331 B) included at #223, #254 and #269 (sessions 7 to 9). Through #279 every
   block sealed, finality 3 blocks behind the head.
 
+GRANDPA live migration (§3.10; details and every step in
+[pqc-grandpa-migration.md](pqc-grandpa-migration.md) §7). Unit tests: `sp-consensus-grandpa` 2,
+`pallet-grandpa` 5 switch tests (16 in all under `pq-hybrid` and `pq-hybrid-fn-dsa`, 26 with no
+feature), `sc-consensus-grandpa` 8 switch tests under `pq-hybrid` (aux schema 4 from an ed25519
+and from a hybrid set, the genesis fallback, ed25519 digests and justifications skipped, the
+runtime set id and a sibling's repeat dropped, four hybrid voters finalizing after the switch)
+and its 92 ed25519 tests without it; kitchensink runtime and Polymesh key-migration tests. Local
+nets, 4 validators each, starting on N1 and U1 with placeholder `grpq` keys:
+- Kitchensink (`fast-epochs`): U2 in #36, the switch armed for session 6 and postponed to 7 by
+  Dave's placeholder until he set his keys; Alice, Bob and Charlie on v2 in session 6, classical
+  finality stopped at #68; at $P$ = #87 every v2 node took set id 2, the runtime's, and #86 was
+  final 5 s later. Dave on N1 stayed at #68, reverted 33 blocks with N1 and rejoined on v2. An N1
+  database past $P$ restarted on v2 was refused; a fresh v2 node full-synced through the switch.
+  The next standard change moved runtime and clients to set 3. Justifications 21,618 B with 4
+  precommits. A second node with Alice's keys: 9 BABE equivocation offences, no GRANDPA report
+  (every detected equivocation was one vote signed twice).
+- Polymesh develop (`ci-runtime`): U2 in session 1, switch postponed from session 4 to 5 by Dave's
+  placeholder; classical finality stopped at #121; at $P$ = #151 set id 1, the runtime's, and #150
+  final 2 s later. Dave reverted 50 blocks and rejoined; the next standard change moved both to
+  set 2; justifications 21,618 B and 16,225 B; a fresh v2 node full-synced.
+- No error lines in any v2 log on either net. The gap without finality was about 55 s on both.
+
+The full path on Polymesh, from a 4-validator chain started by the `develop` binary (`ci-runtime`,
+spec 8,002,009), nodes moved to N1 on their `develop` databases, then U1, rotation, seal
+enforcement, U2 and v2:
+- ML-DSA-65: U1 kept each validator's classical and `beefy` keys and filled the three PQ slots
+  with placeholders. The v2 restart split the validators into {Alice, Bob} and {Charlie, Dave}, so
+  each half switched at its own $P$ = #391, on forks that parted after #380, and Charlie and Dave
+  also authored two siblings at #391 on one parent. Every node applied the forced change once with
+  set id 5, the runtime's; 6 s after the halves reconnected all four had finalized #406, with Alice
+  and Bob reorging 25 blocks. After the switch a second node holding Alice's keystore prevoted a
+  different target in a round where Alice had voted: Bob and Charlie reported it, and the report in
+  #598 recorded a `grandpa:equivoca` offence against Alice's stash. An earlier report of the same
+  kind failed with `InvalidEquivocationProof`: it was built in the slot of a set-change block, and
+  upstream `report_equivocation` then takes the key ownership proof from the next session.
+  `AuthoritySet::next_change` now counts a change signalled by the best block itself, so the proof
+  comes from the old set's last session. Rerun live, that proof was `BadProof`: upstream
+  `pallet_session::historical` keeps one root per era, and a validator had changed keys during it
+  ([pqc-grandpa-migration.md](pqc-grandpa-migration.md) §5, §7). After an upgrade to
+  `SessionSigningKeys` (§2.3) on the same chain, the same kind of report, its proof from the
+  session before the signal block, recorded a `grandpa:equivoca` offence in #2145. A fresh
+  v2 node with BEEFY on and pruned state stopped at its first finality notification in the BEEFY
+  worker. With the `sc-consensus-beefy` change it started at the oldest session boundary (#31),
+  concluded 43 mandatory rounds from on-demand justifications and reached the validators' BEEFY
+  head.
+- FN-DSA-512 (`fn-dsa`, then `pq-fn-dsa`): 929 B `grpq` keys, $P$ = #235 with set id 3, #235 final
+  6 s after it arrived, a gap of about 60 s; justifications 5,131 B with 3 precommits.
+
 ## 7. Decisions
 
 | Decision | Why | Section |
 |---|---|---|
-| End state: classical-to-PQ upgrade on default features, live seal activation, GRANDPA live migration as a design only | A classical chain upgrades through `AddPqSessionKeys` (PQ ImOnline and seal keys), and the seal switches on with a flag on a running chain. Hybrid GRANDPA's key type changes the encoding of its authority list, `ScheduledChange` digest, stored justifications and aux DB, so it cannot switch in place | §3.3, §3.4, §3.10 |
-| GRANDPA migration: hard switch at one block, not mixed sets | Mixed sets are not PQ-safe until more than 2/3 of the weight is hybrid, and they need legacy decoding in six places; the hard switch costs one finality gap | §3.10 |
-| Mainnet and testnet runtimes change without PQ features | `SessionKeys`, the ImOnline key type, the `PqSeal` pallet and BABE's `KeyOwnerProof` change in all three runtimes with no `spec_version` bump. `AddPqSessionKeys` translates a classical chain under default features; a deployed hybrid-GRANDPA upgrade needs the §3.10 migration | §2.4, §3.10 |
-| Weights not re-benchmarked | ImOnline heartbeat, GRANDPA and BABE `report_equivocation` weights still come from classical benchmarks. Re-benchmark once `pallet_grandpa` benchmarks compile under hybrid keys | §2.4, §4 |
+| End state: classical-to-PQ upgrade on default features, live seal activation, GRANDPA switch to hybrid keys by two runtime upgrades and two node builds | A classical chain upgrades through `AddPqSessionKeys` (PQ ImOnline and seal keys), and the seal switches on with a flag on a running chain. Hybrid GRANDPA's key type changes the encoding of its authority list, `ScheduledChange` digest, stored justifications and aux DB, so it switches by a forced change at a session boundary (§3.10) | §3.3, §3.4, §3.10 |
+| GRANDPA migration: hard switch, not mixed sets | Mixed sets are not PQ-safe until more than 2/3 of the weight is hybrid, and they need legacy decoding in six places; the hard switch costs one finality gap, about 55 s in the rehearsals | §3.10 |
+| GRANDPA switch at a session boundary U2 arms, not at U2's block | The first block of a BABE session depends on empty slots, so `set_code` cannot land on it, and mid-session no storage holds the current hybrid keys. U2 sets `PqSwitchSession`; the rotation into it reuses the stalled path for a forced change with delay 0 | §3.10 |
+| Hybrid GRANDPA key under its own key type `grpq` | Keys are filed and found by key type; under `gran` the keys validators set in U1 would not be found after U2, and both keys must sit side by side in U1's `SessionKeys` | §3.10 |
+| Client set id from the runtime at a forced change with delay 0 | A v2 node holds a bootstrap set with id 0 before the switch; taking `current_set_id(parent) + 1` matches the runtime, and the same change on a sibling becomes a no-op instead of a second set | §3.10 |
+| Upgrade placeholders are full-length hash output | A hash followed by zeros gives an ML-DSA key with $t_1 = 0$, for which anyone can sign | §3.10 |
+| One upgrade path, from `develop` | The live chains run `develop`; `AddPqSessionKeys` translates its five keys in one step and has no branch for intermediate PoC layouts | §2.4, §3.10 |
+| FN-DSA upgrade path through `fn-dsa`, then `pq-fn-dsa` | U1 needs FN-DSA seal, ImOnline and `grpq` keys beside ed25519 GRANDPA, which `pq-fn-dsa` alone could not express; `hybrid-ed25519-fn-dsa-512` gives the `hybrid` module without switching `AuthorityId` | §3.9, §3.10 |
+| BEEFY key kept as is | BEEFY is not post-quantum and its reports are rejected in PQ mode; the key passes through both migrations unchanged | §3.7, §3.8 |
+| BEEFY voter state starts at the oldest session boundary when the BEEFY genesis state is pruned | A fresh v2 node finalizes nothing below $P$, so its first finality notification comes past the pruning window of the BEEFY genesis block, and the worker, an essential task, stopped the node. Every session boundary carries the BEEFY set in its digest, so only the genesis session is skipped | §3.8, §3.10 |
+| Key-owner proofs from the keys that sign, stored for the current and the queued session | Upstream copies an era's root into its later sessions and proves from `NextKeys`, so after any `set_keys` in the era every past-session proof is `BadProof`, and an offender that rotates keys cannot be reported. Writing the keys and the root at planning keeps upstream's root timing, so a proof also checks in a state of the previous session; it costs about 6 KB per validator for each of the two stored sessions | §3.10 |
+| Mainnet and testnet runtimes change without PQ features | `SessionKeys`, the ImOnline key type, the `PqSeal` pallet and BABE's `KeyOwnerProof` change in all three runtimes, which move together from `spec_version` 8,002,010 to 8,002,011 (workspace version 8.2.1 unchanged). `AddPqSessionKeys` translates a classical chain under default features; a hybrid-GRANDPA upgrade then runs the §3.10 switch | §2.4, §3.10 |
+| `PqSealApi::seal_key` returns the seal flag with the key, changed in place at API version 1 | One runtime call per proposed or imported block. PQ nodes and runtimes from before the change do not interoperate; classical runtimes have no `PqSealApi` | §0.11 |
+| PQ account signatures through host functions (parked), wasm verification kept as a build-time choice | A runtime that imports a host function cannot be loaded by a node without it (nodes reject missing imports by default), so the runtime cannot fall back at call time. A node release with the PQ host functions comes first; a runtime built with `pq-host-verify` follows once validators run it. Without the feature, or with `PurePqVerifier`, verification stays in wasm and needs no new host function | §0.11 |
+| Hybrid verification is one host function per scheme | A runtime that imports `ed25519_ml_dsa65_verify` or `ed25519_fn_dsa512_verify` cannot be instantiated by an older node, so nodes upgrade before the runtime | §0.11 |
+| GRANDPA notification limit sized from the vote encoding, for 256 voters | A hybrid ML-DSA catch-up from 98 or more voters does not fit 1 MiB, so a voter that falls behind cannot catch up. The limit stays 1 MiB for classical keys and is 5.31 MiB for hybrid ML-DSA; a larger limit lets a peer send larger notifications | §0.11 |
+| ML-DSA SIMD backends opt-in, portable by default | NEON measured no verify gain and AVX2 has not run. A backend that accepts a different set of signatures splits nodes on seal and justification validity, so `pq-simd256` waits for the `sp-core` PQ known-answer and differential tests to pass on an AVX2 host | §0.11 |
+| PQ-affected Polymesh weights from one PoC machine | From Apple M3 Max runs, not the reference machine. The heartbeat weight is regenerated; BABE's `report_equivocation` adds the PQ seal check and a second membership proof; GRANDPA's proof-check term is 145 µs for ed25519 + ML-DSA-65 and 90 µs for ed25519 + FN-DSA-512, selected by key length, and stays 95 µs for ed25519. The heartbeat and BABE terms come from a loaded-machine pass, about 1.35 times the idle values, and BABE adds the ML-DSA-65 seal check under `fn-dsa` and `pq-fn-dsa` too. The classical M3 Max proof check is 56 µs against the 95 µs reference value, so the PQ terms are low by that ratio on reference hardware | §0.11, §2.4 |
 | PQ seal beside BABE's seal, not a PQ BABE key or Aura | BABE's key is also its VRF key and there is no standard PQ VRF; Aura means a consensus-engine migration. The extra seal leaves BABE untouched | §0.4, §3.3 |
 | BABE keeps its sr25519 VRF, `c = (1, 4)` | The VRF output is unique per key, so a CRQC wins no extra slots. Primary slots off would make the schedule public to everyone and block nothing more | §0.5, §3.2 |
 | GRANDPA hybrid ed25519 + ML-DSA-65 | A vote has one signature slot. A hybrid holds while either half holds, which covers ML-DSA implementation bugs | §0.6, §3.4 |
-| ML-DSA-65 by default, FN-DSA-512 behind one feature; ML-DSA-44 not measured | Category 3, same as PQ accounts and CometBFT. FN-DSA-512 has 666 B signatures; phase 6 compares the two | §3.1, §3.9 |
+| ML-DSA-65 by default, FN-DSA-512 behind `fn-dsa` (`pq-fn-dsa` with hybrid GRANDPA); ML-DSA-44 not measured | Category 3, same as PQ accounts and CometBFT. FN-DSA-512 has 666 B signatures; phase 6 compares the two | §3.1, §3.9 |
 | Hedged signing, empty FIPS 204/206 context | The `sp-core` default under `std` and what the host functions sign with. Key types separate roles; the seal payload carries its own tag | §3.1 |
 | Offence evidence signed only with classical keys rejected in PQ mode; BABE reports need PQ seals and distinct pre-seal hashes | Otherwise a CRQC slashes honest validators, including by replaying one honest block | §0.9, §3.7 |
 | ImOnline covered; BEEFY, AuthorityDiscovery, Mixnet not | ImOnline's key type is a runtime parameter, so the change is small. BEEFY consumers verify ECDSA; forged discovery or mixnet records misdirect connections but cannot author or finalize | §0.8, §3.8 |

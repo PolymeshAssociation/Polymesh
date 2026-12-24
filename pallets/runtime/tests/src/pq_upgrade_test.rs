@@ -2,6 +2,7 @@
 
 use crate::storage::pq_upgrade::{placeholder, AddPqSessionKeys, ClassicalSessionKeys};
 use crate::storage::TestStorage;
+use codec::Encode;
 use frame_support::{storage::unhashed, traits::OnRuntimeUpgrade};
 use polymesh_primitives::AccountId;
 use sp_core::crypto::ByteArray;
@@ -37,6 +38,17 @@ fn pq_upgrade_translates_classical_session_keys() {
         assert_eq!(next.beefy, old.beefy);
         assert_eq!(next.im_online, placeholder(&who, b"imon"));
         assert_eq!(next.pq_seal, placeholder(&who, b"pqsl"));
+        assert_eq!(
+            next.grandpa_pq,
+            sp_consensus_grandpa::hybrid::placeholder(&who.encode())
+        );
+        assert!(!zero_run(next.im_online.as_slice()));
+        assert!(!zero_run(next.pq_seal.as_slice()));
+        assert!(!zero_run(next.grandpa_pq.as_slice()));
+        #[cfg(feature = "fn-dsa")]
+        assert_eq!(next.grandpa_pq.as_slice().len(), 32 + 897);
+        #[cfg(not(feature = "fn-dsa"))]
+        assert_eq!(next.grandpa_pq.as_slice().len(), 32 + 1952);
 
         AddPqSessionKeys::on_runtime_upgrade();
         assert_eq!(
@@ -44,4 +56,8 @@ fn pq_upgrade_translates_classical_session_keys() {
             Some(next)
         );
     });
+}
+
+fn zero_run(key: &[u8]) -> bool {
+    key.windows(32).any(|w| w.iter().all(|b| *b == 0))
 }
