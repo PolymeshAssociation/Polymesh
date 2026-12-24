@@ -39,7 +39,6 @@ ark-ed25519 = { git = "https://github.com/PolymeshAssociation/arkworks-algebra.g
 log = "0.4"
 
 polymesh-worker-common = { path = "../../common", default-features = false }
-polymesh-worker-extension = { path = "../../extension", default-features = false, optional = true }
 
 # Crypto
 rand_core = { version = "0.6", default-features = false }
@@ -93,12 +92,6 @@ wasm = [
 
 native = []
 
-runtime = [
-  "native",
-  "ark-ec/host_msm",
-  "bulletproofs/host_hash_to_curve",
-  "polymesh-worker-extension",
-]
 runtime_only = [
   "native",
   "impl_protocol",

@@ -1281,12 +1281,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "hex-literal"
-version = "1.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e712f64ec3850b98572bffac52e2c6f282b29fe6c5fa6d42334b30be438d95c1"
-
-[[package]]
 name = "hkdf"
 version = "0.12.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1926,19 +1920,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "polymesh-worker-extension"
-version = "0.1.0"
-dependencies = [
- "hex-literal",
- "log",
- "parity-scale-codec",
- "polymesh-worker-common",
- "sp-externalities",
- "sp-runtime-interface",
- "sp-std",
-]
-
-[[package]]
 name = "polymesh-worker-protocol-dart-v0"
 version = "0.1.0"
 dependencies = [
@@ -1952,7 +1933,6 @@ dependencies = [
  "polymesh-dart",
  "polymesh-dart-common",
  "polymesh-worker-common",
- "polymesh-worker-extension",
  "rand_chacha",
  "rand_core",
  "scale-info",
