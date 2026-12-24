@@ -5124,7 +5124,7 @@ dependencies = [
 [[package]]
 name = "polymesh-api"
 version = "3.15.0"
-source = "git+https://github.com/PolymeshAssociation/polymesh-api?branch=pqc-multisignature-poc#06cb747088e9f87afac38db382fabaed02c7c7d6"
+source = "git+https://github.com/PolymeshAssociation/polymesh-api?branch=pqc-multisignature-poc#45e2c49ec2daa2f4c76fce2924b2624b6dba80a8"
 dependencies = [
  "async-trait",
  "log",
@@ -5139,7 +5139,7 @@ dependencies = [
 [[package]]
 name = "polymesh-api-client"
 version = "3.16.0"
-source = "git+https://github.com/PolymeshAssociation/polymesh-api?branch=pqc-multisignature-poc#06cb747088e9f87afac38db382fabaed02c7c7d6"
+source = "git+https://github.com/PolymeshAssociation/polymesh-api?branch=pqc-multisignature-poc#45e2c49ec2daa2f4c76fce2924b2624b6dba80a8"
 dependencies = [
  "async-stream",
  "async-trait",
@@ -5173,7 +5173,7 @@ dependencies = [
 [[package]]
 name = "polymesh-api-client-extras"
 version = "3.8.0"
-source = "git+https://github.com/PolymeshAssociation/polymesh-api?branch=pqc-multisignature-poc#06cb747088e9f87afac38db382fabaed02c7c7d6"
+source = "git+https://github.com/PolymeshAssociation/polymesh-api?branch=pqc-multisignature-poc#45e2c49ec2daa2f4c76fce2924b2624b6dba80a8"
 dependencies = [
  "parity-scale-codec",
  "polymesh-api",
@@ -5185,7 +5185,7 @@ dependencies = [
 [[package]]
 name = "polymesh-api-codegen"
 version = "3.10.0"
-source = "git+https://github.com/PolymeshAssociation/polymesh-api?branch=pqc-multisignature-poc#06cb747088e9f87afac38db382fabaed02c7c7d6"
+source = "git+https://github.com/PolymeshAssociation/polymesh-api?branch=pqc-multisignature-poc#45e2c49ec2daa2f4c76fce2924b2624b6dba80a8"
 dependencies = [
  "frame-metadata",
  "heck 0.4.1",
@@ -5204,7 +5204,7 @@ dependencies = [
 [[package]]
 name = "polymesh-api-codegen-macro"
 version = "3.9.0"
-source = "git+https://github.com/PolymeshAssociation/polymesh-api?branch=pqc-multisignature-poc#06cb747088e9f87afac38db382fabaed02c7c7d6"
+source = "git+https://github.com/PolymeshAssociation/polymesh-api?branch=pqc-multisignature-poc#45e2c49ec2daa2f4c76fce2924b2624b6dba80a8"
 dependencies = [
  "darling 0.14.4",
  "parity-scale-codec",
@@ -5218,7 +5218,7 @@ dependencies = [
 [[package]]
 name = "polymesh-api-tester"
 version = "0.13.0"
-source = "git+https://github.com/PolymeshAssociation/polymesh-api?branch=pqc-multisignature-poc#06cb747088e9f87afac38db382fabaed02c7c7d6"
+source = "git+https://github.com/PolymeshAssociation/polymesh-api?branch=pqc-multisignature-poc#45e2c49ec2daa2f4c76fce2924b2624b6dba80a8"
 dependencies = [
  "async-trait",
  "env_logger",
@@ -5320,7 +5320,7 @@ dependencies = [
 [[package]]
 name = "polymesh-signatures"
 version = "0.1.0"
-source = "git+https://github.com/PolymeshAssociation/polymesh-api?branch=pqc-multisignature-poc#06cb747088e9f87afac38db382fabaed02c7c7d6"
+source = "git+https://github.com/PolymeshAssociation/polymesh-api?branch=pqc-multisignature-poc#45e2c49ec2daa2f4c76fce2924b2624b6dba80a8"
 dependencies = [
  "fn-dsa-comm",
  "fn-dsa-kgen",
@@ -5334,7 +5334,6 @@ dependencies = [
  "rand_core 0.6.4",
  "scale-info",
  "serde",
- "sha2 0.10.9",
  "sp-core",
  "sp-io",
  "sp-runtime",

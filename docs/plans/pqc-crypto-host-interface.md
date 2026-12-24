@@ -89,9 +89,9 @@ Rules:
 - **Op IDs** for `call` live in a separate range (proposed `0x1_0000` and up), each defined by a
   spec line in the crate (input layout, output layout, failure behaviour).
 - **Mode is part of the ID; the context is an argument.** ML-DSA and FN-DSA IDs are FIPS "pure"
-  mode. The FIPS context string is passed in (`ctx`): empty for single-key transaction
-  signatures, the RFC 10073 label for a hybrid signature's PQ half. A pre-hash variant is a new
-  ID.
+  mode. The FIPS context string is passed in (`ctx`); the POC's signatures all use an empty
+  context (domain separation is in the signed message, which every HSM and KMS can sign). A
+  pre-hash variant is a new ID.
 - **Status values other than 0 and 1 mean "use WASM".** A newer node that adds statuses can never
   make an older runtime accept or reject something it should not.
 - **Native code must never panic or trap.** Malformed lengths and encodings return `Invalid` (as

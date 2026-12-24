@@ -615,7 +615,6 @@ mod benches {
         [polymesh_transaction_payment, PolymeshTransactionPayment]
         [pallet_nft, Nft]
         [pallet_precompiles, PrecompilesBench::<Runtime>]
-        [pallet_signatures, SignatureBench::<Runtime>]
         [pallet_revive, Revive]
         [pallet_migrations, MultiBlockMigrations]
     );
@@ -635,7 +634,6 @@ polymesh_runtime_common::runtime_apis! {
             use frame_system_benchmarking::Pallet as SystemBench;
             use baseline::Pallet as BaselineBench;
             use pallet_precompiles::benchmarking::Pallet as PrecompilesBench;
-            use polymesh_runtime_common::signature_benchmarking::Pallet as SignatureBench;
 
             impl frame_system_benchmarking::Config for Runtime {}
             impl baseline::Config for Runtime {}
@@ -678,7 +676,6 @@ polymesh_runtime_common::runtime_apis! {
             use frame_system_benchmarking::Pallet as SystemBench;
             use baseline::Pallet as BaselineBench;
             use pallet_precompiles::benchmarking::Pallet as PrecompilesBench;
-            use polymesh_runtime_common::signature_benchmarking::Pallet as SignatureBench;
 
             let mut list = Vec::<BenchmarkList>::new();
             list_benchmarks!(list, extra);

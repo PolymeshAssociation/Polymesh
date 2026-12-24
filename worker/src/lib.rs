@@ -369,9 +369,9 @@ mod crypto_module_tests {
 
     fn cases() -> Vec<(SchemeId, Vec<u8>, Vec<u8>)> {
         let msg = b"polymesh crypto module";
-        let a = ml_dsa65::Pair::from_seed(&[1; 32]);
-        let b = ml_dsa87::Pair::from_seed(&[2; 32]);
-        let c = fn_dsa512::Pair::from_seed(&[3; 32]);
+        let a = ml_dsa65::Pair::from_seed(&polymesh_signatures::PqSeed([1; 64]));
+        let b = ml_dsa87::Pair::from_seed(&polymesh_signatures::PqSeed([2; 64]));
+        let c = fn_dsa512::Pair::from_seed(&polymesh_signatures::PqSeed([3; 64]));
         vec![
             (
                 SchemeId::MlDsa65,

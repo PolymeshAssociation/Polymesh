@@ -89,6 +89,9 @@ macro_rules! misc_pallet_impls {
             type OnKilledAccount = ();
             type SystemWeightInfo = polymesh_weights::frame_system::SubstrateWeight;
             type ExtensionsWeightInfo = ();
+            /// No deposit for a registered post-quantum account key yet. For a held deposit, use
+            /// `HoldConsideration` with `frame_system::HoldReason::AccountKey`.
+            type AccountKeyConsideration = ();
             /// The designated SS85 prefix of this chain.
             ///
             /// This replaces the "ss58Format" property declared in the chain spec. Reason is
@@ -1112,6 +1115,7 @@ macro_rules! runtime_apis {
                         tx_ext,
                     ),
                     function: call_info.call,
+                    extra_signature_weight: Default::default(),
                 })
             }
         }
@@ -1119,7 +1123,7 @@ macro_rules! runtime_apis {
         /// Unchecked extrinsic type as expected by this runtime.
         ///
         /// Adds the signature scheme's verification weight (see `polymesh_runtime_common::extrinsic`).
-        pub type UncheckedExtrinsic = polymesh_runtime_common::extrinsic::UncheckedExtrinsic<Address, polymesh_primitives::Signature, EthExtraImpl>;
+        pub type UncheckedExtrinsic = pallet_revive::evm::runtime::UncheckedExtrinsic<Address, polymesh_primitives::Signature, EthExtraImpl>;
         /// The payload being signed in transactions.
         pub type SignedPayload = generic::SignedPayload<RuntimeCall, TxExtension>;
         /// Extrinsic type that has already been checked.

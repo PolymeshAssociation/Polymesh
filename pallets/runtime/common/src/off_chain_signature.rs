@@ -17,8 +17,8 @@
 //! for an account that may not use classical signatures.
 //!
 //! Off-chain signatures (relayer, settlement receipts, STO receipts) are classical: for
-//! sr25519/ed25519 the account id is the public key.  So a post-quantum or hybrid account
-//! (marked id) and a classical account upgraded to a hybrid key (registered in
+//! sr25519/ed25519 the account id is the public key.  So a native post-quantum account (marked
+//! id) and a classical account upgraded to a post-quantum or hybrid key (registered in
 //! `pallet_identity::AccountSigningKeys`) must not be able to authorize anything with one
 //! (review finding H1).  This wrapper adds that check to `Verify`, so every pallet using
 //! `OffChainSignature` gets it.

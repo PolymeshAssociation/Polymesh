@@ -14,7 +14,7 @@ mod pq_signing_tests {
 
     use polymesh_api::client::signatures::{ml_dsa65, HybridPair};
     use polymesh_api::client::{
-        AccountId, KeypairSigner, MultiPublicKey, MultiSignature, Signer, UpgradedHybridPair,
+        AccountId, KeypairSigner, MultiPublicKey, MultiSignature, Signer, UpgradedPqPair,
     };
     use sp_core::Pair as _;
     use polymesh_api::types::polymesh_primitives::{
@@ -280,7 +280,7 @@ mod pq_signing_tests {
             None,
         )?;
         let pair = HybridPair::new(Arc::new(ec), Arc::new(pq));
-        assert_eq!(pair.upgraded_account_id(), user.account());
+        assert_eq!(pair.account_id(), user.account());
 
         // 1. Register the hybrid key: signed by the classical key, with a PQ proof.
         tester
@@ -307,12 +307,11 @@ mod pq_signing_tests {
         assert!(res.is_err(), "classical signature after upgrade must be rejected");
 
         // 3. The hybrid key signs for the same account and identity.
-        let upgraded = UpgradedHybridPair(pair);
         assert!(matches!(
-            KeypairSigner::sign(&upgraded, b"m"),
+            KeypairSigner::sign(&pair, b"m"),
             MultiSignature::Hybrid(_)
         ));
-        let mut hybrid = AccountSigner::new(upgraded);
+        let mut hybrid = AccountSigner::new(pair);
         assert_eq!(hybrid.account(), user.account());
         tester
             .api
@@ -325,6 +324,63 @@ mod pq_signing_tests {
             .await?;
         assert_eq!(
             tester.key_records(user.account()).await?,
+            Some(KeyRecord::PrimaryKey(did))
+        );
+        users.clear();
+        Ok(())
+    }
+
+    /// A classical (sr25519) account upgrades in place to a single ML-DSA-65 key: same as the
+    /// hybrid upgrade, but the classical key no longer signs at all.
+    #[tokio::test]
+    #[test_log::test]
+    async fn classical_account_upgrades_to_single_pq_key_in_place() -> Result<()> {
+        let mut tester = PolymeshTester::new().await?;
+        let mut user = tester.user("PqUpgradeSingle").await?;
+        let mut users = tester.users(&["PqUpgradeSinglePeer"]).await?;
+        let peer = &users[0];
+        let did = user.did.expect("did");
+        let account = user.account();
+
+        let pq = ml_dsa65::Pair::from_string(
+            &format!("//{}_PqUpgradeSinglePq", tester.get_seed()),
+            None,
+        )?;
+        tester
+            .api
+            .call()
+            .identity()
+            .register_signing_key(
+                MultiPublicKey::from(sp_core::Pair::public(&pq)),
+                Some(pq.upgrade_proof(&account.into())),
+            )?
+            .submit_and_watch(&mut user)
+            .await?
+            .ok()
+            .await?;
+
+        let res = tester
+            .api
+            .call()
+            .balances()
+            .transfer_with_memo(peer.account().into(), ONE_POLYX, None)?
+            .submit_and_watch(&mut user)
+            .await;
+        assert!(res.is_err(), "classical signature after upgrade must be rejected");
+
+        let mut upgraded = AccountSigner::new(UpgradedPqPair { pair: pq, account });
+        assert_eq!(upgraded.account(), account);
+        tester
+            .api
+            .call()
+            .balances()
+            .transfer_with_memo(peer.account().into(), ONE_POLYX, None)?
+            .submit_and_watch(&mut upgraded)
+            .await?
+            .ok()
+            .await?;
+        assert_eq!(
+            tester.key_records(account).await?,
             Some(KeyRecord::PrimaryKey(did))
         );
         users.clear();

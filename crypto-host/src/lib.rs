@@ -293,9 +293,9 @@ mod tests {
 
     #[test]
     fn verify_statuses() {
-        let md65 = ml_dsa65::Pair::from_seed_slice(&[1; 32]).unwrap();
-        let md87 = ml_dsa87::Pair::from_seed_slice(&[2; 32]).unwrap();
-        let fn512 = fn_dsa512::Pair::from_seed_slice(&[3; 32]).unwrap();
+        let md65 = ml_dsa65::Pair::from_seed_slice(&[1; 64]).unwrap();
+        let md87 = ml_dsa87::Pair::from_seed_slice(&[2; 64]).unwrap();
+        let fn512 = fn_dsa512::Pair::from_seed_slice(&[3; 64]).unwrap();
         for (alg, pk, sig) in [
             (
                 HostAlg::MlDsa65V1.id(),
@@ -348,7 +348,7 @@ mod tests {
     /// No native message-length cap: the runtime decides.
     #[test]
     fn long_message() {
-        let pair = ml_dsa65::Pair::from_seed_slice(&[1; 32]).unwrap();
+        let pair = ml_dsa65::Pair::from_seed_slice(&[1; 64]).unwrap();
         let msg = vec![7u8; 1024 * 1024];
         let sig = pair.sign_with_context(&msg, CTX);
         assert_eq!(
@@ -366,7 +366,7 @@ mod tests {
     #[test]
     fn batch() {
         let alg = HostAlg::MlDsa65V1.id();
-        let pair = ml_dsa65::Pair::from_seed_slice(&[1; 32]).unwrap();
+        let pair = ml_dsa65::Pair::from_seed_slice(&[1; 64]).unwrap();
         let pk = pair.public().0;
         let good = pair.sign_with_context(b"a", CTX).0;
         let items: Vec<BatchItem> = (0..10)

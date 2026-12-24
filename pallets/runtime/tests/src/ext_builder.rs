@@ -75,7 +75,6 @@ impl Default for MockProtocolBaseFees {
             ProtocolOp::CapitalDistributionDistribute,
             ProtocolOp::NFTCreateCollection,
             ProtocolOp::NFTMint,
-            ProtocolOp::IdentityRegisterSigningKey,
         ];
         let fees = ops
             .into_iter()

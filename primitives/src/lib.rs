@@ -42,9 +42,9 @@ pub type BlockNumber = u32;
 /// An instant or duration in time.
 pub type Moment = u64;
 
-/// Transaction signature: `sp_runtime::MultiSignature`'s variants (same encoding) plus
-/// post-quantum ones (PQC POC).
-pub type Signature = polymesh_signatures::MultiSignature;
+/// Transaction signature: `sp_runtime::MultiSignature`'s variants (same encoding) plus the
+/// post-quantum ones, checked against `frame_system`'s account-key registry.
+pub type Signature = sp_runtime::pq::PqMultiSignature;
 
 /// Alias for `EnsureRoot<AccountId>`.
 pub type EnsureRoot = frame_system::EnsureRoot<AccountId>;

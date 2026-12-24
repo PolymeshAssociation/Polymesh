@@ -1096,6 +1096,7 @@ pub fn exec<C: Into<RuntimeCall>>(origin: RuntimeOrigin, call: C) -> DispatchRes
     Executive::apply_extrinsic(sign(CheckedExtrinsic {
         format,
         function: call.into(),
+        extra_signature_weight: Default::default(),
     }))
     .unwrap()
 }
