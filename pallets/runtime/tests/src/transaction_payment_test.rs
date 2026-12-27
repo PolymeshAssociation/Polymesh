@@ -846,6 +846,151 @@ fn validation_should_reject_duplicate_votes() {
         });
 }
 
+/// Creates a multisig (paid for by Alice), and a proposal by the first signer.
+fn setup_proposal(signers: Vec<AccountId>, sigs_required: u64) -> (AccountId, u64) {
+    let alice = User::new(Sr25519Keyring::Alice);
+    let multisig =
+        create_multisig_default_perms(alice.acc(), create_signers(signers.clone()), sigs_required);
+    for signer in &signers {
+        let auth_id = get_last_auth_id(&Signatory::Account(signer.clone()));
+        assert_ok!(MultiSig::accept_multisig_signer(
+            Origin::signed(signer.clone()),
+            auth_id
+        ));
+    }
+
+    let proposal_id = pallet_multisig::NextProposalId::<TestStorage>::get(&multisig);
+    assert_ok!(MultiSig::create_proposal(
+        Origin::signed(signers[0].clone()),
+        multisig.clone(),
+        Box::new(RuntimeCall::System(frame_system::Call::remark {
+            remark: vec![]
+        })),
+        None,
+    ));
+    (multisig, proposal_id)
+}
+
+fn reject_call(multisig: &AccountId, proposal_id: u64) -> RuntimeCall {
+    RuntimeCall::MultiSig(pallet_multisig::Call::reject {
+        multisig: multisig.clone(),
+        proposal_id,
+    })
+}
+
+/// Runs the transaction fee validation, as done for signed extrinsics before dispatch.
+fn validate_fee_payment(
+    caller: &AccountId,
+    call: &RuntimeCall,
+) -> Result<(), TransactionValidityError> {
+    ChargeTransactionPayment::<TestStorage>::from(0)
+        .validate(
+            Origin::signed(caller.clone()),
+            call,
+            &call.get_dispatch_info(),
+            10,
+            Default::default(),
+            &TxBaseImplication(()),
+            TransactionSource::InBlock,
+        )
+        .map(|_| ())
+}
+
+const ALREADY_VOTED: TransactionValidityError = TransactionValidityError::Invalid(
+    InvalidTransaction::Custom(TransactionError::AlreadyVoted as u8),
+);
+
+#[test]
+fn validation_should_allow_proposer_to_reject_unvoted_proposal() {
+    ExtBuilder::default()
+        .monied(true)
+        .transaction_fees(5, 1, 1)
+        .build()
+        .execute_with(|| {
+            let bob = Sr25519Keyring::Bob.to_account_id();
+            let charlie = Sr25519Keyring::Charlie.to_account_id();
+            let (multisig, proposal_id) = setup_proposal(vec![bob.clone(), charlie], 2);
+            let reject = reject_call(&multisig, proposal_id);
+
+            assert_ok!(validate_fee_payment(&bob, &reject));
+            // The multisig's payer is charged, not the signer.
+            assert_eq!(
+                crate::storage::TxFeeHandler::call_payment_info(&reject, bob.clone()),
+                Ok(CallPaymentInfo::new(
+                    Sr25519Keyring::Alice.to_account_id(),
+                    None,
+                    None
+                ))
+            );
+            // The proposer can't approve twice.
+            let approve = RuntimeCall::MultiSig(pallet_multisig::Call::approve {
+                multisig: multisig.clone(),
+                proposal_id,
+                max_weight: None,
+            });
+            assert_eq!(validate_fee_payment(&bob, &approve), Err(ALREADY_VOTED));
+
+            assert_ok!(reject.clone().dispatch(Origin::signed(bob.clone())));
+            assert_eq!(
+                ProposalStates::<TestStorage>::get(&multisig, proposal_id),
+                Some(ProposalState::Rejected)
+            );
+
+            // The proposal is closed, so the payer can't be charged for another rejection.
+            assert_eq!(validate_fee_payment(&bob, &reject), Err(ALREADY_VOTED));
+        });
+}
+
+#[test]
+fn validation_should_deny_proposer_reject_after_other_votes() {
+    ExtBuilder::default()
+        .monied(true)
+        .transaction_fees(5, 1, 1)
+        .build()
+        .execute_with(|| {
+            let bob = Sr25519Keyring::Bob.to_account_id();
+            let charlie = Sr25519Keyring::Charlie.to_account_id();
+            let dave = Sr25519Keyring::Dave.to_account_id();
+
+            // Three signers, so that a single rejection doesn't close the proposal.
+            let (multisig, proposal_id) =
+                setup_proposal(vec![bob.clone(), charlie.clone(), dave], 2);
+            let reject = reject_call(&multisig, proposal_id);
+            assert_ok!(reject.clone().dispatch(Origin::signed(charlie.clone())));
+            assert_eq!(
+                ProposalStates::<TestStorage>::get(&multisig, proposal_id),
+                Some(ProposalState::Active { until: None })
+            );
+
+            assert_eq!(validate_fee_payment(&bob, &reject), Err(ALREADY_VOTED));
+            assert_eq!(validate_fee_payment(&charlie, &reject), Err(ALREADY_VOTED));
+        });
+}
+
+#[test]
+fn validation_should_deny_proposer_reject_after_execution() {
+    ExtBuilder::default()
+        .monied(true)
+        .transaction_fees(5, 1, 1)
+        .build()
+        .execute_with(|| {
+            let bob = Sr25519Keyring::Bob.to_account_id();
+            let charlie = Sr25519Keyring::Charlie.to_account_id();
+            // Only one signature is needed, so the proposal is executed on creation.
+            let (multisig, proposal_id) = setup_proposal(vec![bob.clone(), charlie], 1);
+            assert_eq!(
+                ProposalStates::<TestStorage>::get(&multisig, proposal_id),
+                Some(ProposalState::ExecutionSuccessful)
+            );
+
+            // The proposer is still the only voter, but the rejection can't succeed.
+            assert_eq!(
+                validate_fee_payment(&bob, &reject_call(&multisig, proposal_id)),
+                Err(ALREADY_VOTED)
+            );
+        });
+}
+
 #[test]
 fn post_dispatch_decreases_auth_count() {
     ExtBuilder::default()

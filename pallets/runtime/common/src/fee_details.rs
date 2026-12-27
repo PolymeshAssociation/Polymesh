@@ -166,7 +166,10 @@ where
                 proposal_id,
                 ..
             } => {
-                if already_voted(&multisig, &proposal_id) {
+                // The proposer can still reject their own proposal if no one else has voted.
+                let can_reject = matches!(call, MultiSigCall::reject { .. })
+                    && pallet_multisig::Pallet::<A>::can_voter_reject(multisig, *proposal_id);
+                if already_voted(&multisig, &proposal_id) && !can_reject {
                     return Err(InvalidTransaction::Custom(
                         TransactionError::AlreadyVoted as u8,
                     ));

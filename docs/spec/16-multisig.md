@@ -91,7 +91,9 @@ bounds-checked (:1304) and **invalidate pending proposals** (:1306); max 50 sign
 primary key, else the multisig account itself (:92-111, :160-183); `accept_multisig_signer` →
 auth issuer's primary key (:133-140); `approve_join_identity` → JoinIdentity auth issuer
 (:141-159). Duplicate votes are rejected at the transaction-pool level (`AlreadyVoted`
-pre-checks, :143-147/:170-174) so griefing by re-voting doesn't drain the payer. Failed
+pre-checks, :143-147/:170-174) so griefing by re-voting doesn't drain the payer. The
+exception is a proposer retracting an active proposal as sole voter (`can_voter_reject`), which
+closes the proposal and so can't be repeated. Failed
 dispatches decrement auth retry counts (doc 01 §5).
 
 ## 7. Invariants & review checklist
