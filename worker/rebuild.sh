@@ -24,11 +24,22 @@ if ! docker info >/dev/null 2>&1; then
 fi
 mkdir -p "$CARGO_CACHE_DIR"
 
+# Forward proxy settings (if any) to the builder containers; they don't affect the artifacts.
+PROXY_BUILD_ARGS=()
+PROXY_RUN_ARGS=()
+for var in HTTP_PROXY HTTPS_PROXY NO_PROXY http_proxy https_proxy no_proxy; do
+    if [ -n "${!var:-}" ]; then
+        PROXY_BUILD_ARGS+=(--build-arg "$var")
+        PROXY_RUN_ARGS+=(--env "$var")
+    fi
+done
+
 TOOLS_IMAGE="$IMAGE-tools"
 TOOLS_DIR="$BUILD_DIR/tools"
 echo "> Building polymesh-worker-tools"
 docker build \
     --platform linux/amd64 \
+    ${PROXY_BUILD_ARGS[@]+"${PROXY_BUILD_ARGS[@]}"} \
     --build-arg "RUST_TOOLCHAIN=$RUST_TOOLCHAIN" \
     --build-arg "POLKATOOL_VERSION=0.33.0" \
     --tag "$TOOLS_IMAGE" \
@@ -37,6 +48,7 @@ docker build \
 mkdir -p "$TOOLS_DIR/home"
 docker run --rm \
     --platform linux/amd64 \
+    ${PROXY_RUN_ARGS[@]+"${PROXY_RUN_ARGS[@]}"} \
     --user "$(id -u):$(id -g)" \
     --env CARGO_HOME=/home/builder/.cargo \
     --env CARGO_INCREMENTAL=0 \
@@ -56,12 +68,12 @@ for VERSION in "${VERSIONS[@]}"; do
             VERSION_RUST_TOOLCHAIN=nightly-2025-12-01
             VERSION_POLKATOOL_VERSION=0.33.0
             ;;
-        v1)
+        v1 | crypto)
             VERSION_RUST_TOOLCHAIN="$RUST_TOOLCHAIN"
             VERSION_POLKATOOL_VERSION=0.33.0
             ;;
         *)
-            echo "Unknown DART module version: $VERSION" >&2
+            echo "Unknown worker module version: $VERSION" >&2
             exit 1
             ;;
     esac
@@ -69,6 +81,7 @@ for VERSION in "${VERSIONS[@]}"; do
     image="$IMAGE-$VERSION"
     docker build \
         --platform linux/amd64 \
+        ${PROXY_BUILD_ARGS[@]+"${PROXY_BUILD_ARGS[@]}"} \
         --build-arg "RUST_TOOLCHAIN=$VERSION_RUST_TOOLCHAIN" \
         --build-arg "POLKATOOL_VERSION=$VERSION_POLKATOOL_VERSION" \
         --tag "$image" \
@@ -78,6 +91,7 @@ for VERSION in "${VERSIONS[@]}"; do
     mkdir -p "$BUILD_DIR/$VERSION/home"
     docker run --rm \
         --platform linux/amd64 \
+        ${PROXY_RUN_ARGS[@]+"${PROXY_RUN_ARGS[@]}"} \
         --user "$(id -u):$(id -g)" \
         --env CARGO_HOME=/home/builder/.cargo \
         --env CARGO_INCREMENTAL=0 \

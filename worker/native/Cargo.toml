@@ -15,6 +15,7 @@ sp-panic-handler = { workspace = true, default-features = false }
 # Protocols
 polymesh-worker-protocol-dart-v1 = { workspace = true, default-features = false, features = ["native"] }
 polymesh-worker-protocol-testing = { workspace = true, default-features = false, features = ["native"] }
+polymesh-worker-protocol-crypto = { workspace = true, default-features = false, features = ["native"] }
 
 # Worker interface
 polymesh-worker = { workspace = true, default-features = false }
@@ -49,4 +50,5 @@ std = [
 	"polymesh-worker-common/std",
 	"polymesh-worker-protocol-dart-v1/std",
 	"polymesh-worker-protocol-testing/std",
+	"polymesh-worker-protocol-crypto/std",
 ]

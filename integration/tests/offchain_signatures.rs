@@ -3,7 +3,7 @@
 mod offchain_tests {
     use anyhow::{bail, Result};
 
-    use sp_runtime::MultiSignature;
+    use polymesh_api::client::MultiSignature;
 
     use polymesh_api::client::Signer;
     use polymesh_api::polymesh::types::{
@@ -202,7 +202,7 @@ mod offchain_tests {
 mod offchain_tests {
     use anyhow::{bail, Result};
 
-    use sp_runtime::MultiSignature;
+    use polymesh_api::client::MultiSignature;
 
     use polymesh_api::client::Signer;
     use polymesh_api::polymesh::types::{

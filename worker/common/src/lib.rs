@@ -403,6 +403,12 @@ pub const PROTOCOL_TESTING: ProtocolId = ProtocolId(0xFF);
 /// 0x50 is chosen as it is the ASCII code for 'P', which stands for Polymesh.
 pub const PROTOCOL_PDART: ProtocolId = ProtocolId(0x50);
 
+/// The protocol id for the CRYPTO protocol (signature verification and other crypto
+/// operations, mirroring the `PolymeshCrypto` host interface).
+///
+/// 0x43 is the ASCII code for 'C'.
+pub const PROTOCOL_CRYPTO: ProtocolId = ProtocolId(0x43);
+
 /// The protocol id and version.
 #[derive(
     Clone,

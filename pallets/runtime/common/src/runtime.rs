@@ -44,6 +44,13 @@ macro_rules! misc_pallet_impls {
         #[cfg(not(feature = "testing"))]
         type RuntimeBaseCallFilter = frame_support::traits::Everything;
 
+        parameter_types! {
+            /// The deposit held for a registered post-quantum account key (whatever its size).
+            pub const AccountKeyDeposit: Balance = 10 * polymesh_primitives::constants::currency::POLY;
+            pub const AccountKeyHoldReason: RuntimeHoldReason =
+                RuntimeHoldReason::System(frame_system::HoldReason::AccountKey);
+        }
+
         impl frame_system::Config for Runtime {
             /// The ubiquitous event type.
             type RuntimeEvent = RuntimeEvent;
@@ -89,6 +96,19 @@ macro_rules! misc_pallet_impls {
             type OnKilledAccount = ();
             type SystemWeightInfo = polymesh_weights::frame_system::SubstrateWeight;
             type ExtensionsWeightInfo = ();
+            /// Signature verification weights: in the runtime while `sp-runtime` is built with
+            /// `pq-runtime-verify`, otherwise with the host functions.
+            type VerifyWeightInfo = frame_system::verify_weights::ByVerifier<
+                polymesh_weights::frame_system_verify_weights_host::SubstrateWeight,
+                polymesh_weights::frame_system_verify_weights_in_runtime::SubstrateWeight,
+            >;
+            /// A flat deposit, held for a registered post-quantum account key.
+            type AccountKeyConsideration = frame_support::traits::tokens::fungible::HoldConsideration<
+                polymesh_primitives::AccountId,
+                Balances,
+                AccountKeyHoldReason,
+                frame_support::traits::ConstantStoragePrice<AccountKeyDeposit, Balance>,
+            >;
             /// The designated SS85 prefix of this chain.
             ///
             /// This replaces the "ss58Format" property declared in the chain spec. Reason is
@@ -1112,11 +1132,14 @@ macro_rules! runtime_apis {
                         tx_ext,
                     ),
                     function: call_info.call,
+                    extra_signature_weight: Default::default(),
                 })
             }
         }
 
         /// Unchecked extrinsic type as expected by this runtime.
+        ///
+        /// Adds the signature scheme's verification weight (see `polymesh_runtime_common::extrinsic`).
         pub type UncheckedExtrinsic = pallet_revive::evm::runtime::UncheckedExtrinsic<Address, polymesh_primitives::Signature, EthExtraImpl>;
         /// The payload being signed in transactions.
         pub type SignedPayload = generic::SignedPayload<RuntimeCall, TxExtension>;

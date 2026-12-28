@@ -53,6 +53,20 @@ const MAX_NAME_LEN: usize = 60;
 const MAX_PERMISSION_COMPLEXITY: usize = 1_000_000;
 
 impl<T: Config> Pallet<T> {
+    /// May a classical (EC-only) signature be accepted for `who`?
+    ///
+    /// No for a native post-quantum account (its id carries `sp_runtime::pq`'s marker), and no
+    /// for an account with a registered post-quantum or hybrid key
+    /// (`frame_system::AccountKeys`: an upgraded classical account).  Every place that
+    /// verifies a classical signature for an account outside transaction signing (which
+    /// checks the registry itself) must check this.
+    pub fn classical_signature_allowed(who: &T::AccountId) -> bool {
+        let encoded = who.encode();
+        let native = <[u8; 32]>::try_from(encoded.as_slice())
+            .is_ok_and(|id| sp_runtime::pq::is_pq_account_id(&id.into()));
+        !native && !frame_system::AccountKeys::<T>::contains_key(who)
+    }
+
     pub fn ensure_no_id_record(id: IdentityId) -> DispatchResult {
         ensure!(!Self::is_did_active(id), Error::<T>::DidAlreadyExists);
         Ok(())
@@ -490,9 +504,11 @@ impl<T: Config> Pallet<T> {
             // Constraint 1-to-1 account to DID.
             Self::ensure_key_did_unlinked(&secondary_key.key)?;
 
-            // Verify the signature.
+            // Verify the signature.  It is classical (sr25519/ed25519, the account id as the
+            // public key), so never accepted for a post-quantum or upgraded account.
             ensure!(
-                authorization.verify_any_signature(&secondary_key.key, auth_signature),
+                Self::classical_signature_allowed(&secondary_key.key)
+                    && authorization.verify_any_signature(&secondary_key.key, auth_signature),
                 Error::<T>::InvalidAuthorizationSignature
             );
 

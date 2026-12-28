@@ -23,8 +23,11 @@ enum Command {
     Compress { module: PathBuf },
     /// Save the context produced by the built-in DART protocol.
     SaveContext,
-    /// Build a SCALE-encoded DART release config from module artifacts.
+    /// Build a SCALE-encoded release config from module artifacts.
     BuildReleaseConfig {
+        /// Protocol id (decimal or `0x` hex); defaults to DART.
+        #[arg(long, value_parser = parse_protocol_id, default_value = "0x50")]
+        protocol_id: ProtocolId,
         #[arg(long, value_parser = parse_protocol_version)]
         protocol_version: ProtocolVersion,
         #[arg(long)]
@@ -63,6 +66,15 @@ fn compress_file(file_path: &Path) -> Result<()> {
     Ok(())
 }
 
+fn parse_protocol_id(value: &str) -> Result<ProtocolId, String> {
+    let id = match value.strip_prefix("0x") {
+        Some(hex) => u16::from_str_radix(hex, 16),
+        None => value.parse::<u16>(),
+    };
+    id.map(ProtocolId)
+        .map_err(|_| "protocol id must be a u16 (decimal or 0x hex)".to_owned())
+}
+
 fn parse_protocol_version(value: &str) -> Result<ProtocolVersion, String> {
     let parts = value
         .split('.')
@@ -88,11 +100,12 @@ fn module_definition(
 }
 
 fn build_release_config(
+    protocol_id: ProtocolId,
     protocol_version: ProtocolVersion,
     polkavm_compressed: &[u8],
     wasm_compressed: &[u8],
 ) -> Result<ProtocolModuleConfig> {
-    let protocol = Protocol::new(PROTOCOL_PDART, protocol_version);
+    let protocol = Protocol::new(protocol_id, protocol_version);
     decompress_module(polkavm_compressed, "PolkaVM")?;
     decompress_module(wasm_compressed, "Wasm")?;
     Ok(ProtocolModuleConfig {
@@ -240,13 +253,18 @@ pub fn main() -> Result<()> {
         Command::Compress { module } => compress_file(&module)?,
         Command::SaveContext => save_protocol_context(),
         Command::BuildReleaseConfig {
+            protocol_id,
             protocol_version,
             polkavm,
             wasm,
             output,
         } => {
-            let config =
-                build_release_config(protocol_version, &read_file(&polkavm)?, &read_file(&wasm)?)?;
+            let config = build_release_config(
+                protocol_id,
+                protocol_version,
+                &read_file(&polkavm)?,
+                &read_file(&wasm)?,
+            )?;
             std::fs::write(&output, config.encode())
                 .with_context(|| format!("Failed to write {}", output.display()))?;
             println!(
@@ -283,7 +301,8 @@ mod tests {
         let polkavm = compress_strongly(b"polkavm", MODULE_CODE_SIZE_LIMIT).unwrap();
         let wasm = compress_strongly(b"wasm", MODULE_CODE_SIZE_LIMIT).unwrap();
         let protocol_version = ProtocolVersion::new(1, 2, 3);
-        let config = build_release_config(protocol_version, &polkavm, &wasm).unwrap();
+        let config =
+            build_release_config(PROTOCOL_PDART, protocol_version, &polkavm, &wasm).unwrap();
 
         check_release_config(&config, &polkavm, &wasm).unwrap();
         assert_eq!(config.modules[0].code_hash, sp_core::blake2_256(&polkavm));
@@ -327,7 +346,13 @@ mod tests {
     fn release_config_check_rejects_changed_code() {
         let polkavm = compress_strongly(b"polkavm", MODULE_CODE_SIZE_LIMIT).unwrap();
         let wasm = compress_strongly(b"wasm", MODULE_CODE_SIZE_LIMIT).unwrap();
-        let config = build_release_config(ProtocolVersion::new(1, 0, 0), &polkavm, &wasm).unwrap();
+        let config = build_release_config(
+            PROTOCOL_PDART,
+            ProtocolVersion::new(1, 0, 0),
+            &polkavm,
+            &wasm,
+        )
+        .unwrap();
         let changed = compress_strongly(b"changed", MODULE_CODE_SIZE_LIMIT).unwrap();
         assert!(check_release_config(&config, &changed, &wasm).is_err());
     }
@@ -336,8 +361,13 @@ mod tests {
     fn release_config_check_rejects_missing_module_version() {
         let polkavm = compress_strongly(b"polkavm", MODULE_CODE_SIZE_LIMIT).unwrap();
         let wasm = compress_strongly(b"wasm", MODULE_CODE_SIZE_LIMIT).unwrap();
-        let mut config =
-            build_release_config(ProtocolVersion::new(1, 0, 0), &polkavm, &wasm).unwrap();
+        let mut config = build_release_config(
+            PROTOCOL_PDART,
+            ProtocolVersion::new(1, 0, 0),
+            &polkavm,
+            &wasm,
+        )
+        .unwrap();
         config.modules.pop();
         assert!(check_release_config(&config, &polkavm, &wasm).is_err());
     }

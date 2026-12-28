@@ -958,7 +958,8 @@ fn _relay_unhappy_cases() {
         value: 59,
     }));
     let expires_at = 100u64;
-    let signature = MultiSignature::Sr25519(Default::default());
+    let signature: polymesh_runtime_common::off_chain_signature::OffChainSignature<TestStorage> =
+        MultiSignature::Sr25519(Default::default()).into();
     assert_noop!(
         Relayer::relay_tx(
             origin.clone(),

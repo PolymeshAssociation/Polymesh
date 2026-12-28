@@ -255,7 +255,8 @@ impl pallet_identity::Config for Runtime {
     type Balances = pallet_balances::Pallet<Runtime>;
     type TxFeeHandler = TxFeeHandler;
     type Public = <MultiSignature as Verify>::Signer;
-    type OffChainSignature = MultiSignature;
+    type OffChainSignature =
+        polymesh_runtime_common::off_chain_signature::OffChainSignature<Runtime>;
     type ProtocolFee = pallet_protocol_fee::Pallet<Runtime>;
     type GCVotingMajorityOrigin = VMO<GovernanceCommittee>;
     type WeightInfo = polymesh_weights::pallet_identity::SubstrateWeight;

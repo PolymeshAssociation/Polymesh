@@ -17,9 +17,12 @@
 // `construct_runtime!` does a lot of recursion and requires us to increase the limit to 256.
 #![recursion_limit = "1024"]
 
+extern crate alloc;
+
 pub mod fee_details;
 pub mod impls;
 pub mod migration;
+pub mod off_chain_signature;
 pub mod runtime;
 
 use frame_election_provider_support::bounds::{ElectionBounds, ElectionBoundsBuilder};

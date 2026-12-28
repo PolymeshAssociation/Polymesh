@@ -176,13 +176,21 @@ where
     };
 
     match &cli.subcommand {
-        Some(Subcommand::WorkerSelfTest) => match polymesh_worker_native::self_test_dart_v1() {
-            Ok(()) => {
-                println!("Native DART v1 worker self-test passed.");
-                Ok(())
+        Some(Subcommand::WorkerSelfTest) => {
+            match polymesh_worker_native::self_test_dart_v1() {
+                Ok(()) => println!("Native DART v1 worker self-test passed."),
+                Err(err) => {
+                    return Err(format!("Native DART v1 worker self-test failed: {err:?}").into());
+                }
             }
-            Err(err) => Err(format!("Native DART v1 worker self-test failed: {err:?}").into()),
-        },
+            match polymesh_worker_native::self_test_crypto() {
+                Ok(()) => {
+                    println!("Native crypto worker self-test passed.");
+                    Ok(())
+                }
+                Err(err) => Err(format!("Native crypto worker self-test failed: {err:?}").into()),
+            }
+        }
         None => {
             let runner = cli.create_runner(&cli.run)?;
 
