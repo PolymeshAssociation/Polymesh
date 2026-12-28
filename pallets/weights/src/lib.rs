@@ -18,6 +18,8 @@
 #![cfg_attr(not(feature = "std"), no_std)]
 
 pub mod frame_system;
+pub mod frame_system_verify_weights_host;
+pub mod frame_system_verify_weights_in_runtime;
 pub mod pallet_asset;
 pub mod pallet_babe;
 pub mod pallet_balances;

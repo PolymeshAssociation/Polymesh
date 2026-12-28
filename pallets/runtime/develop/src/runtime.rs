@@ -585,6 +585,8 @@ mod benches {
         [pallet_portfolio, Portfolio]
         [pallet_protocol_fee, ProtocolFee]
         [frame_system, SystemBench::<Runtime>]
+        [frame_system::verify_weights::host, SystemVerifyHostBench::<Runtime>]
+        [frame_system::verify_weights::in_runtime, SystemVerifyInRuntimeBench::<Runtime>]
         [pallet_timestamp, Timestamp]
         [pallet_settlement, Settlement]
         [pallet_sto, Sto]
@@ -632,6 +634,8 @@ polymesh_runtime_common::runtime_apis! {
 
             use pallet_session_benchmarking::Pallet as SessionBench;
             use frame_system_benchmarking::Pallet as SystemBench;
+            use frame_system_benchmarking::verify::host::Pallet as SystemVerifyHostBench;
+            use frame_system_benchmarking::verify::in_runtime::Pallet as SystemVerifyInRuntimeBench;
             use baseline::Pallet as BaselineBench;
             use pallet_precompiles::benchmarking::Pallet as PrecompilesBench;
 
@@ -674,6 +678,8 @@ polymesh_runtime_common::runtime_apis! {
 
             use pallet_session_benchmarking::Pallet as SessionBench;
             use frame_system_benchmarking::Pallet as SystemBench;
+            use frame_system_benchmarking::verify::host::Pallet as SystemVerifyHostBench;
+            use frame_system_benchmarking::verify::in_runtime::Pallet as SystemVerifyInRuntimeBench;
             use baseline::Pallet as BaselineBench;
             use pallet_precompiles::benchmarking::Pallet as PrecompilesBench;
 

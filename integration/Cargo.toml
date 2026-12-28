@@ -25,6 +25,11 @@ polymesh-api-client-extras = { git = "https://github.com/PolymeshAssociation/pol
 polymesh-api-tester = { git = "https://github.com/PolymeshAssociation/polymesh-api", branch = "pqc-multisignature-poc" }
 polymesh-api-codegen = { git = "https://github.com/PolymeshAssociation/polymesh-api", branch = "pqc-multisignature-poc" }
 polymesh-api-codegen-macro = { git = "https://github.com/PolymeshAssociation/polymesh-api", branch = "pqc-multisignature-poc" }
+# The post-quantum types (`sp_runtime::pq`) are only on the Polymesh polkadot-sdk fork.
+sp-core = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7-pqc" }
+sp-io = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7-pqc" }
+sp-runtime = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7-pqc" }
+sp-crypto-hashing = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7-pqc" }
 # Local `../polymesh-api` checkout (same branch), for unpushed changes:
 #polymesh-api = { path = "../../polymesh-api/" }
 #polymesh-api-client = { path = "../../polymesh-api/crates/polymesh-api-client/" }

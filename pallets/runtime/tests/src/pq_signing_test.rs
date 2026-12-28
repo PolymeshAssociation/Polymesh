@@ -14,7 +14,7 @@ use frame_support::assert_noop;
 use frame_support::assert_ok;
 use frame_support::dispatch::GetDispatchInfo;
 use frame_support::traits::Currency;
-use frame_system::WeightInfo as _;
+use frame_system::verify_weights::WeightInfo as _;
 use polymesh_runtime_common::off_chain_signature::OffChainSignature;
 use sp_core::pq::Seed;
 use sp_core::{ml_dsa65, ml_dsa87, sr25519, Pair};
@@ -39,7 +39,7 @@ use super::storage::{
 type Balances = pallet_balances::Pallet<TestStorage>;
 type Identity = pallet_identity::Pallet<TestStorage>;
 type System = frame_system::Pallet<TestStorage>;
-type SystemWeights = <TestStorage as frame_system::Config>::SystemWeightInfo;
+type VerifyWeights = <TestStorage as frame_system::Config>::VerifyWeightInfo;
 type E = frame_system::Error<TestStorage>;
 
 const FUNDS: u128 = 1_000_000_000_000;
@@ -51,12 +51,12 @@ fn registry_read() -> Weight {
 
 /// ML-DSA-65's verification weight beyond the sr25519 check `ExtrinsicBaseWeight` covers.
 fn ml_dsa65_extra() -> Weight {
-    SystemWeights::verify_ml_dsa65().saturating_sub(SystemWeights::verify_sr25519())
+    VerifyWeights::verify_ml_dsa65().saturating_sub(VerifyWeights::verify_sr25519())
 }
 
 /// ML-DSA-87's verification weight beyond the sr25519 check.
 fn ml_dsa87_extra() -> Weight {
-    SystemWeights::verify_ml_dsa87().saturating_sub(SystemWeights::verify_sr25519())
+    VerifyWeights::verify_ml_dsa87().saturating_sub(VerifyWeights::verify_sr25519())
 }
 
 fn bad_proof() -> sp_runtime::ApplyExtrinsicResult {
@@ -151,8 +151,10 @@ fn pq_identity(acc: AccountId) -> IdentityId {
     did
 }
 
-/// Upgrade `ring`'s classical account to `key` with a classical-signed transaction.
+/// Upgrade `ring`'s classical account to `key` with a classical-signed transaction (funding the
+/// account for the deposit and fees first).
 fn upgrade(ring: Sr25519Keyring, key: PqMultiSigner, proof: sp_runtime::pq::PqSignature) {
+    Balances::make_free_balance_be(&ring.to_account_id(), FUNDS);
     let call = RuntimeCall::System(frame_system::Call::upgrade_account_key { key, proof });
     let xt = sr_signed_xt(ring, call);
     assert_ok!(Executive::apply_extrinsic(xt).expect("valid sr25519 tx"));
@@ -756,5 +758,70 @@ fn rotate_primary_key_from_sr25519_to_ml_dsa65() {
 
         // The new primary key acts for the identity.
         assert_ok!(Executive::apply_extrinsic(pq_signed_xt(&pq, remark())).expect("valid PQ tx"));
+    });
+}
+
+/// The deposit held for a registered key: a flat 10 POLYX, whatever the key's size.
+fn account_key_deposit() -> u128 {
+    10 * polymesh_primitives::constants::currency::POLY
+}
+
+fn held_for_key(acc: &AccountId) -> u128 {
+    use frame_support::traits::fungible::InspectHold;
+    let reason = super::storage::RuntimeHoldReason::System(frame_system::HoldReason::AccountKey);
+    Balances::balance_on_hold(&reason, acc)
+}
+
+/// Upgrading a classical account (single ML-DSA-65 key, or a larger ML-DSA-87 hybrid key) and
+/// registering a native account's key each hold the same flat deposit.
+#[test]
+fn registered_keys_hold_a_flat_deposit() {
+    ExtBuilder::default().monied(true).build().execute_with(|| {
+        let charlie = User::new(Sr25519Keyring::Charlie);
+        let pq = pq_pair(31);
+        let key = PqMultiSigner::from(pq.public());
+        assert_eq!(held_for_key(&charlie.acc()), 0);
+        let free = FUNDS;
+        upgrade(
+            Sr25519Keyring::Charlie,
+            key.clone(),
+            signing::upgrade_proof(&pq, &key, &charlie.acc()),
+        );
+        assert_eq!(held_for_key(&charlie.acc()), account_key_deposit());
+        assert!(Balances::free_balance(&charlie.acc()) <= free - account_key_deposit());
+
+        let dave = User::new(Sr25519Keyring::Dave);
+        let pair = HybridPair::new(
+            Sr25519Keyring::Dave.pair(),
+            ml_dsa87::Pair::from_seed(&Seed([4; 64])),
+        );
+        upgrade(Sr25519Keyring::Dave, pair.signer(), pair.upgrade_proof());
+        assert_eq!(held_for_key(&dave.acc()), account_key_deposit());
+
+        let native = pq_pair(1);
+        let acc = pq_account(&native);
+        pq_identity(acc.clone());
+        assert_ok!(System::register_account_key(
+            RuntimeOrigin::signed(acc.clone()),
+            native.public().into()
+        ));
+        assert_eq!(held_for_key(&acc), account_key_deposit());
+    });
+}
+
+/// An account that can't pay the deposit can't register a key.
+#[test]
+fn key_registration_needs_the_deposit() {
+    ExtBuilder::default().monied(true).build().execute_with(|| {
+        let native = pq_pair(1);
+        let acc = pq_account(&native);
+        Balances::make_free_balance_be(&acc, account_key_deposit() - 1);
+        assert!(System::register_account_key(
+            RuntimeOrigin::signed(acc.clone()),
+            native.public().into()
+        )
+        .is_err());
+        assert_eq!(System::account_key(&acc), None);
+        assert_eq!(held_for_key(&acc), 0);
     });
 }

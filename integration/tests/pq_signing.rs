@@ -1,29 +1,46 @@
 //! PQC POC: transactions signed with post-quantum keys, against a live node.
 //!
 //! Needs a node built from Polymesh branch `pqc-multisignature-poc`, whose runtime `Signature`
-//! is `polymesh_signatures::MultiSignature` (polymesh-api branch `pqc-multisignature-poc`).
-//! Older nodes reject these transactions: they cannot decode the post-quantum
-//! `MultiSignature` variants (codec index 200+).  Needs `polymesh-api`'s `experimental_pqc`
-//! feature.
+//! is Substrate's `sp_runtime::pq::PqMultiSignature` (classical variants 0-3, ML-DSA-65 5,
+//! ML-DSA-87 6, hybrid 9), with `frame_system`'s account-key registry
+//! (`system.upgrade_account_key`, `system.register_account_key`).  Older nodes reject these
+//! transactions.  Needs `polymesh-api`'s `experimental_pqc` feature.
 #[cfg(feature = "current_release")]
 mod pq_signing_tests {
     use anyhow::Result;
 
     use integration::*;
-    use std::sync::Arc;
 
-    use polymesh_api::client::signatures::{ml_dsa65, HybridPair};
     use polymesh_api::client::{
-        AccountId, KeypairSigner, MultiPublicKey, MultiSignature, Signer, UpgradedPqPair,
+        ml_dsa65, AccountId, HybridPair, KeypairSigner, MultiSignature, PqMultiSigner, Signer,
+        UpgradedPqPair,
     };
-    use sp_core::Pair as _;
     use polymesh_api::types::polymesh_primitives::{
         authorization::AuthorizationData,
         secondary_key::{KeyRecord, Signatory},
     };
+    use sp_core::Pair as _;
+
+    /// The deposit held for a registered account key (`AccountKeyDeposit` in the runtime).
+    const ACCOUNT_KEY_DEPOSIT: u128 = 10 * ONE_POLYX;
 
     async fn free_balance(tester: &PolymeshTester, who: AccountId) -> Result<u128> {
         Ok(tester.api.query().system().account(who).await?.data.free)
+    }
+
+    async fn reserved_balance(tester: &PolymeshTester, who: AccountId) -> Result<u128> {
+        Ok(tester
+            .api
+            .query()
+            .system()
+            .account(who)
+            .await?
+            .data
+            .reserved)
+    }
+
+    async fn account_key(tester: &PolymeshTester, who: AccountId) -> Result<Option<PqMultiSigner>> {
+        Ok(tester.api.query().system().account_keys(who).await?)
     }
 
     /// Signs with an inner signer, then flips one bit of the ML-DSA-65 signature.
@@ -53,7 +70,7 @@ mod pq_signing_tests {
         let mut users = tester.users(&["PqPeer"]).await?;
         let peer = &mut users[0];
 
-        assert!(pq.sign(b"check").await?.is_post_quantum());
+        assert!(pq.sign(b"check").await?.pq_crypto_id().is_some());
         assert_eq!(
             tester.key_records(pq.account()).await?,
             Some(KeyRecord::PrimaryKey(pq.did.expect("did")))
@@ -94,6 +111,59 @@ mod pq_signing_tests {
             .await?
             .ok()
             .await?;
+        Ok(())
+    }
+
+    /// A native post-quantum account registers its key (holding the deposit); after that its
+    /// signatures can leave the key out.
+    #[tokio::test]
+    #[test_log::test]
+    async fn native_pq_account_registers_its_key() -> Result<()> {
+        let mut tester = PolymeshTester::new().await?;
+        let mut pq = tester.pq_user("PqRegister").await?;
+        let mut users = tester.users(&["PqRegisterPeer"]).await?;
+        let peer = &users[0];
+        let account = pq.account();
+        let pair = <ml_dsa65::Pair as KeypairSigner>::from_string(
+            &format!("//{}_PqRegister", tester.get_seed()),
+            None,
+        )?;
+        let key = PqMultiSigner::from(pair.public());
+        assert_eq!(KeypairSigner::account(&pair), account);
+        assert_eq!(account_key(&tester, account).await?, None);
+        let reserved = reserved_balance(&tester, account).await?;
+
+        tester
+            .api
+            .call()
+            .system()
+            .register_account_key(key.clone())?
+            .submit_and_watch(&mut pq)
+            .await?
+            .ok()
+            .await?;
+        assert_eq!(account_key(&tester, account).await?, Some(key));
+        assert_eq!(
+            reserved_balance(&tester, account).await?,
+            reserved + ACCOUNT_KEY_DEPOSIT
+        );
+
+        // Signatures without the key (the chain takes it from its registry).
+        let mut keyless = AccountSigner::new(UpgradedPqPair { pair, account });
+        match keyless.sign(b"m").await? {
+            MultiSignature::MlDsa65(s) => assert!(s.public.is_none()),
+            other => panic!("expected ML-DSA-65, got {other:?}"),
+        }
+        tester
+            .api
+            .call()
+            .balances()
+            .transfer_with_memo(peer.account().into(), ONE_POLYX, None)?
+            .submit_and_watch(&mut keyless)
+            .await?
+            .ok()
+            .await?;
+        users.clear();
         Ok(())
     }
 
@@ -258,9 +328,9 @@ mod pq_signing_tests {
     }
 
     /// A classical (sr25519) account upgrades in place to a hybrid key (its own sr25519 key +
-    /// ML-DSA-65): it keeps its account id and identity, signs with the hybrid key afterwards
-    /// (the chain takes the key from its registry), and the chain rejects its classical
-    /// signatures from then on.
+    /// ML-DSA-65): it keeps its account id and identity, holds the deposit, signs with the
+    /// hybrid key afterwards (the chain takes the key from its registry), and the chain rejects
+    /// its classical signatures from then on.
     #[tokio::test]
     #[test_log::test]
     async fn classical_account_upgrades_to_hybrid_in_place() -> Result<()> {
@@ -269,32 +339,36 @@ mod pq_signing_tests {
         let mut users = tester.users(&["PqUpgradePeer"]).await?;
         let peer = &users[0];
         let did = user.did.expect("did");
+        let account = user.account();
 
         // The same sr25519 key the tester derived for the user.
-        let ec = sp_core::sr25519::Pair::from_string(
+        let ec = <sp_core::sr25519::Pair as KeypairSigner>::from_string(
             &format!("//{}_PqUpgrade", tester.get_seed()),
             None,
         )?;
-        let pq = ml_dsa65::Pair::from_string(
+        let pq = <ml_dsa65::Pair as KeypairSigner>::from_string(
             &format!("//{}_PqUpgradePq", tester.get_seed()),
             None,
         )?;
-        let pair = HybridPair::new(Arc::new(ec), Arc::new(pq));
-        assert_eq!(pair.account_id(), user.account());
+        let pair = HybridPair::new(ec, pq);
+        assert_eq!(KeypairSigner::account(&pair), account);
+        let reserved = reserved_balance(&tester, account).await?;
 
-        // 1. Register the hybrid key: signed by the classical key, with a PQ proof.
+        // 1. Upgrade: signed by the classical key, with a PQ proof of possession.
         tester
             .api
             .call()
-            .identity()
-            .register_signing_key(
-                MultiPublicKey::from(pair.key().clone()),
-                Some(pair.upgrade_proof()),
-            )?
+            .system()
+            .upgrade_account_key(pair.signer(), pair.upgrade_proof())?
             .submit_and_watch(&mut user)
             .await?
             .ok()
             .await?;
+        assert_eq!(account_key(&tester, account).await?, Some(pair.signer()));
+        assert_eq!(
+            reserved_balance(&tester, account).await?,
+            reserved + ACCOUNT_KEY_DEPOSIT
+        );
 
         // 2. Classical signatures are rejected now.
         let res = tester
@@ -304,7 +378,10 @@ mod pq_signing_tests {
             .transfer_with_memo(peer.account().into(), ONE_POLYX, None)?
             .submit_and_watch(&mut user)
             .await;
-        assert!(res.is_err(), "classical signature after upgrade must be rejected");
+        assert!(
+            res.is_err(),
+            "classical signature after upgrade must be rejected"
+        );
 
         // 3. The hybrid key signs for the same account and identity.
         assert!(matches!(
@@ -312,7 +389,7 @@ mod pq_signing_tests {
             MultiSignature::Hybrid(_)
         ));
         let mut hybrid = AccountSigner::new(pair);
-        assert_eq!(hybrid.account(), user.account());
+        assert_eq!(hybrid.account(), account);
         tester
             .api
             .call()
@@ -323,7 +400,7 @@ mod pq_signing_tests {
             .ok()
             .await?;
         assert_eq!(
-            tester.key_records(user.account()).await?,
+            tester.key_records(account).await?,
             Some(KeyRecord::PrimaryKey(did))
         );
         users.clear();
@@ -342,22 +419,24 @@ mod pq_signing_tests {
         let did = user.did.expect("did");
         let account = user.account();
 
-        let pq = ml_dsa65::Pair::from_string(
+        let pq = <ml_dsa65::Pair as KeypairSigner>::from_string(
             &format!("//{}_PqUpgradeSinglePq", tester.get_seed()),
             None,
         )?;
+        let upgraded = UpgradedPqPair { pair: pq, account };
         tester
             .api
             .call()
-            .identity()
-            .register_signing_key(
-                MultiPublicKey::from(sp_core::Pair::public(&pq)),
-                Some(pq.upgrade_proof(&account.into())),
-            )?
+            .system()
+            .upgrade_account_key(upgraded.signer(), upgraded.upgrade_proof())?
             .submit_and_watch(&mut user)
             .await?
             .ok()
             .await?;
+        assert_eq!(
+            account_key(&tester, account).await?,
+            Some(upgraded.signer())
+        );
 
         let res = tester
             .api
@@ -366,9 +445,12 @@ mod pq_signing_tests {
             .transfer_with_memo(peer.account().into(), ONE_POLYX, None)?
             .submit_and_watch(&mut user)
             .await;
-        assert!(res.is_err(), "classical signature after upgrade must be rejected");
+        assert!(
+            res.is_err(),
+            "classical signature after upgrade must be rejected"
+        );
 
-        let mut upgraded = AccountSigner::new(UpgradedPqPair { pair: pq, account });
+        let mut upgraded = AccountSigner::new(upgraded);
         assert_eq!(upgraded.account(), account);
         tester
             .api

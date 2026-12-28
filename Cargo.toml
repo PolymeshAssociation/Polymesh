@@ -248,8 +248,8 @@ frame-executive = { git = "https://github.com/PolymeshAssociation/polkadot-sdk",
 frame-metadata-hash-extension = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7-pqc", default-features = false }
 frame-support = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7-pqc", default-features = false }
 frame-election-provider-support = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7-pqc", default-features = false }
-frame-system = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7-pqc", default-features = false, features = ["pq-recommended"] }
-frame-system-benchmarking = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7-pqc", default-features = false, features = ["pq-recommended"] }
+frame-system = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7-pqc", default-features = false, features = ["pq-extended"] }
+frame-system-benchmarking = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7-pqc", default-features = false, features = ["pq-extended"] }
 frame-system-rpc-runtime-api = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7-pqc", default-features = false }
 mmr-gadget = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7-pqc", default-features = false }
 mmr-rpc = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7-pqc", default-features = false }
@@ -305,7 +305,7 @@ sp-offchain = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", bra
 sp-panic-handler = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7-pqc", default-features = false }
 sp-rpc = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7-pqc", default-features = false }
 sp-runtime = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7-pqc", default-features = false, features = [
-    "pq-recommended",
+    "pq-extended",
     # Verify PQ signatures in the runtime: deployed nodes lack the `sp-io` PQ host functions.
     # Drop once all nodes have them (benchmark the weights with whichever is used).
     "pq-runtime-verify",
