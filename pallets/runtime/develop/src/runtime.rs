@@ -60,7 +60,7 @@ pub const VERSION: RuntimeVersion = RuntimeVersion {
     authoring_version: 1,
     // `spec_version: aaa_bbb_ccd` should match node version v`aaa.bbb.cc`
     // N.B. `d` is unpinned from the binary version
-    spec_version: 8_002_010,
+    spec_version: 8_002_011,
     impl_version: 0,
     apis: RUNTIME_API_VERSIONS,
     transaction_version: 8,
@@ -470,6 +470,9 @@ mod runtime {
     #[runtime::pallet_index(23)]
     pub type ImOnline = pallet_im_online::Pallet<Runtime>;
 
+    #[runtime::pallet_index(24)]
+    pub type PqSeal = pallet_pq_seal::Pallet<Runtime>;
+
     #[runtime::pallet_index(25)]
     pub type Sudo = pallet_sudo::Pallet<Runtime>;
 
@@ -529,6 +532,9 @@ mod runtime {
 
     #[runtime::pallet_index(44)]
     pub type Relayer = pallet_relayer::Pallet<Runtime>;
+
+    #[runtime::pallet_index(45)]
+    pub type GrandpaPq = pallet_grandpa_pq::Pallet<Runtime>;
 
     #[runtime::pallet_index(48)]
     pub type Preimage = pallet_preimage::Pallet<Runtime>;
@@ -601,6 +607,7 @@ mod benches {
         [pallet_utility, Utility]
         [pallet_treasury, Treasury]
         [pallet_im_online, ImOnline]
+        [pallet_pq_seal, PqSeal]
         [pallet_group, DidRegistrars]
         [pallet_statistics, Statistics]
         [pallet_permissions, Permissions]

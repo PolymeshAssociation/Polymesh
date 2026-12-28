@@ -28,6 +28,7 @@ mod nft_freeze;
 mod pips_test;
 mod portfolio;
 mod pq_signing_test;
+mod pq_upgrade_test;
 mod precompiles;
 mod protocol_fee;
 mod relayer_test;

@@ -14,11 +14,11 @@ path = "src/bin/main.rs"
 
 [patch.crates-io]
 # Redirect crates.io `sp-*` crates (used by polymesh-dart and polymesh-signatures) to our fork.
-sp-core = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sp-io = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sp-runtime = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
+sp-core = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sp-io = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sp-runtime = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
 # Patch this to avoid duplicate deps (subxt uses this dep).
-sp-crypto-hashing = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
+sp-crypto-hashing = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
 
 # DART
 # Curve tree dependencies
@@ -243,123 +243,127 @@ hex-literal = { version = "1.1.0", default-features = false }
 
 # Substrate pallet/runtime deps.
 alloy-core = { version = "1.2.1", default-features = false }
-frame-benchmarking = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-frame-benchmarking-cli = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-frame-executive = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-frame-metadata-hash-extension = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-frame-support = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-frame-election-provider-support = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-frame-system = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-frame-system-benchmarking = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-frame-system-rpc-runtime-api = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-mmr-gadget = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-mmr-rpc = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-pallet-authority-discovery = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-pallet-authorship = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-pallet-babe = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-pallet-balances = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-pallet-beefy = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-pallet-beefy-mmr = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-pallet-election-provider-multi-phase = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-pallet-grandpa = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-pallet-im-online = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-pallet-indices = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-pallet-mmr = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-pallet-migrations = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-pallet-offences = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-pallet-preimage = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-pallet-revive = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-pallet-revive-fixtures = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-pallet-scheduler = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-pallet-session = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-pallet-session-benchmarking = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-pallet-staking = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-pallet-staking-runtime-api = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-pallet-staking-reward-curve = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-pallet-sudo = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-pallet-transaction-payment = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-pallet-timestamp = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-api = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-application-crypto = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-arithmetic = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-authority-discovery = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-block-builder = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-blockchain = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-consensus = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-consensus-babe = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-consensus-beefy = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-consensus-slots = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-core = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-crypto-hashing = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sp-debug-derive = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-externalities = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-consensus-grandpa = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-genesis-builder = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-inherents = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-io = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-keystore = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-keyring = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-maybe-compressed-blob = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-mmr-primitives = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-npos-elections = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-offchain = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-panic-handler = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-rpc = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-runtime = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-weights = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-runtime-interface = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-wasm-interface = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-session = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-staking = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-state-machine = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-std = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-storage = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-timestamp = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-tracing = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-transaction-pool = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-transaction-storage-proof = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-trie = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sp-version = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
+frame-benchmarking = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+frame-benchmarking-cli = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+frame-executive = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+frame-metadata-hash-extension = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+frame-support = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+frame-election-provider-support = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+frame-system = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+frame-system-benchmarking = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+frame-system-rpc-runtime-api = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+mmr-gadget = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+mmr-rpc = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+pallet-authority-discovery = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+pallet-authorship = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+pallet-babe = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+pallet-balances = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+pallet-beefy = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+pallet-beefy-mmr = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+pallet-election-provider-multi-phase = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+pallet-grandpa = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+pallet-grandpa-pq = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+pallet-pq-seal = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-consensus-pq-seal = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sc-consensus-pq-seal = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+pallet-im-online = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false, features = ["ml-dsa-65"] }
+pallet-indices = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+pallet-mmr = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+pallet-migrations = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+pallet-offences = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+pallet-preimage = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+pallet-revive = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+pallet-revive-fixtures = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+pallet-scheduler = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+pallet-session = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+pallet-session-benchmarking = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+pallet-staking = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+pallet-staking-runtime-api = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+pallet-staking-reward-curve = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+pallet-sudo = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+pallet-transaction-payment = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+pallet-timestamp = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-api = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-application-crypto = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-arithmetic = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-authority-discovery = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-block-builder = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-blockchain = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-consensus = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-consensus-babe = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-consensus-beefy = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-consensus-slots = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-core = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-crypto-hashing = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sp-debug-derive = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-externalities = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-consensus-grandpa = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-genesis-builder = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-inherents = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-io = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-keystore = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-keyring = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-maybe-compressed-blob = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-mmr-primitives = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-npos-elections = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-offchain = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-panic-handler = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-rpc = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-runtime = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-weights = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-runtime-interface = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-wasm-interface = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-session = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-staking = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-state-machine = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-std = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-storage = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-timestamp = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-tracing = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-transaction-pool = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-transaction-storage-proof = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-trie = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sp-version = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
 
 # Substrate client/node deps.
-sc-authority-discovery = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sc-basic-authorship = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sc-block-builder = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sc-chain-spec = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sc-cli = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sc-client-api = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sc-client-db = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7", default-features = false }
-sc-consensus = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sc-consensus-babe = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sc-consensus-babe-rpc = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sc-consensus-beefy = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sc-consensus-beefy-rpc = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sc-consensus-epochs = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sc-consensus-slots = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sc-executor = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sc-consensus-grandpa = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sc-consensus-grandpa-rpc = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sc-keystore = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sc-network = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sc-network-common = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sc-network-sync = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sc-rpc = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sc-rpc-api = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sc-rpc-spec-v2 = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sc-service = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sc-storage-monitor = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sc-sync-state-rpc = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sc-sysinfo = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sc-telemetry = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sc-transaction-pool = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sc-transaction-pool-api = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-sc-offchain = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-substrate-frame-rpc-system = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-substrate-prometheus-endpoint = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-substrate-wasm-builder = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-substrate-test-utils = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-substrate-build-script-utils = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
-prometheus-endpoint = { package = "substrate-prometheus-endpoint", git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "polymesh-v8-stable2603-7" }
+sc-authority-discovery = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sc-basic-authorship = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sc-block-builder = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sc-chain-spec = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sc-cli = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sc-client-api = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sc-client-db = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus", default-features = false }
+sc-consensus = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sc-consensus-babe = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sc-consensus-babe-rpc = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sc-consensus-beefy = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sc-consensus-beefy-rpc = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sc-consensus-epochs = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sc-consensus-slots = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sc-executor = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sc-consensus-grandpa = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sc-consensus-grandpa-rpc = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sc-keystore = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sc-network = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sc-network-common = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sc-network-sync = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sc-rpc = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sc-rpc-api = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sc-rpc-spec-v2 = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sc-service = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sc-storage-monitor = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sc-sync-state-rpc = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sc-sysinfo = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sc-telemetry = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sc-transaction-pool = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sc-transaction-pool-api = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+sc-offchain = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+substrate-frame-rpc-system = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+substrate-prometheus-endpoint = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+substrate-wasm-builder = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+substrate-test-utils = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+substrate-build-script-utils = { git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
+prometheus-endpoint = { package = "substrate-prometheus-endpoint", git = "https://github.com/PolymeshAssociation/polkadot-sdk", branch = "pqc-parallel-consensus" }
 
 # Crypto
 rand = { version = "0.8", default-features = false }
@@ -446,6 +450,7 @@ sc-consensus = { workspace = true }
 sc-consensus-babe = { workspace = true }
 sc-consensus-beefy = { workspace = true }
 sc-consensus-grandpa = { workspace = true }
+sc-consensus-pq-seal = { workspace = true }
 sc-consensus-slots = { workspace = true }
 sc-executor = { workspace = true }
 sc-network = { workspace = true }
@@ -486,6 +491,8 @@ sp-blockchain = { workspace = true }
 sp-consensus = { workspace = true }
 sp-consensus-babe = { workspace = true }
 sp-consensus-beefy = { workspace = true }
+sp-consensus-grandpa = { workspace = true, features = ["pq"] }
+sp-consensus-pq-seal = { workspace = true }
 sp-consensus-slots = { workspace = true }
 sp-keyring = { workspace = true }
 sp-core = { workspace = true }
@@ -503,6 +510,14 @@ sp-transaction-pool = { workspace = true }
 # These dependencies are used for runtime benchmarking
 frame-benchmarking = { workspace = true }
 frame-benchmarking-cli = { workspace = true }
+
+[dev-dependencies]
+finality-grandpa = { version = "0.16.3", features = ["derive-codec"] }
+pallet-beefy = { workspace = true }
+pallet-grandpa = { workspace = true }
+pallet-grandpa-pq = { workspace = true }
+pallet-offences = { workspace = true }
+pallet-pq-seal = { workspace = true }
 
 [build-dependencies]
 substrate-build-script-utils = { workspace = true }
@@ -569,6 +584,9 @@ worker-differential = [
 
 # Only build a "ci" runtime.
 ci-runtime = ["polymesh-runtime-develop/ci-runtime"]
+
+# Rehearsal attacker node: PQ GRANDPA votes and PQ seals with one flipped byte.
+pq-attack = ["sc-consensus-grandpa/pq-attack", "sc-consensus-pq-seal/pq-attack"]
 
 metadata-hash = [
     "polymesh-runtime-develop/metadata-hash",

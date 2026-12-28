@@ -453,7 +453,7 @@ fn staking_should_work() {
 		assert_ok!(Staking::validate(RuntimeOrigin::signed(3), ValidatorPrefs::default()));
 		assert_ok!(Session::set_keys(
 			RuntimeOrigin::signed(3),
-			SessionKeys { other: 4.into() },
+			Box::new(SessionKeys { other: 4.into() }),
 			SessionKeys { other: 4.into() }
 				.create_ownership_proof(&AccountId::from(3u32).encode())
 				.unwrap()
@@ -2062,7 +2062,7 @@ fn switching_roles() {
 		assert_ok!(Staking::validate(RuntimeOrigin::signed(5), ValidatorPrefs::default()));
 		assert_ok!(Session::set_keys(
 			RuntimeOrigin::signed(5),
-			SessionKeys { other: 6.into() },
+			Box::new(SessionKeys { other: 6.into() }),
 			SessionKeys { other: 6.into() }
 				.create_ownership_proof(&AccountId::from(5u32).encode())
 				.unwrap()
@@ -2078,7 +2078,7 @@ fn switching_roles() {
 		assert_ok!(Staking::validate(RuntimeOrigin::signed(1), ValidatorPrefs::default()));
 		assert_ok!(Session::set_keys(
 			RuntimeOrigin::signed(1),
-			SessionKeys { other: 2.into() },
+			Box::new(SessionKeys { other: 2.into() }),
 			SessionKeys { other: 2.into() }
 				.create_ownership_proof(&AccountId::from(1u32).encode())
 				.unwrap()
@@ -2190,7 +2190,7 @@ fn bond_with_little_staked_value_bounded() {
 			assert_ok!(Staking::validate(RuntimeOrigin::signed(1), ValidatorPrefs::default()));
 			assert_ok!(Session::set_keys(
 				RuntimeOrigin::signed(1),
-				SessionKeys { other: 1.into() },
+				Box::new(SessionKeys { other: 1.into() }),
 				SessionKeys { other: 1.into() }
 					.create_ownership_proof(&AccountId::from(1u32).encode())
 					.unwrap()

@@ -1,4 +1,4 @@
-use pallet_im_online::sr25519::AuthorityId as ImOnlineId;
+use pallet_im_online::{ml_dsa65::AuthorityId as ImOnlinePqId, sr25519::AuthorityId as ImOnlineId};
 use pallet_staking::StakerStatus;
 use sc_chain_spec::ChainSpecExtension;
 use sc_consensus_grandpa::AuthorityId as GrandpaId;
@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 use sp_authority_discovery::AuthorityId as AuthorityDiscoveryId;
 use sp_consensus_babe::AuthorityId as BabeId;
 use sp_consensus_beefy::ecdsa_crypto::AuthorityId as BeefyId;
+use sp_consensus_grandpa::pq::AuthorityId as GrandpaPqId;
+use sp_consensus_pq_seal::AuthorityId as PqSealId;
 use sp_core::{sr25519, Pair, Public};
 use sp_runtime::traits::{IdentifyAccount, Verify};
 use sp_runtime::Perbill;
@@ -36,6 +38,9 @@ pub(crate) type InitialAuth = (
     ImOnlineId,
     AuthorityDiscoveryId,
     BeefyId,
+    PqSealId,
+    ImOnlinePqId,
+    GrandpaPqId,
 );
 pub(crate) type AccountPublic = <Signature as Verify>::Signer;
 
@@ -48,6 +53,9 @@ pub(crate) type AccountPublic = <Signature as Verify>::Signer;
 pub struct Extensions {
     /// The light sync state extension used by the sync-state rpc.
     pub light_sync_state: sc_sync_state_rpc::LightSyncStateExtension,
+    /// Blocks accepted without a valid PQ seal.
+    #[serde(default)]
+    pub pq_seal_exemptions: sc_consensus_pq_seal::Exemptions,
 }
 
 /// Specialized `ChainSpec`.
@@ -103,6 +111,19 @@ pub(crate) fn get_authority_keys_from_seed(s: &str, uniq: bool) -> InitialAuth {
             get_from_seed::<BeefyId>(s),
         )
     };
+    let (pq_seal_id, im_online_pq_id, grandpa_pq_id) = if uniq {
+        (
+            get_from_seed::<PqSealId>(&format!("{}//pqsl", s)),
+            get_from_seed::<ImOnlinePqId>(&format!("{}//impq", s)),
+            get_from_seed::<GrandpaPqId>(&format!("{}//grpq", s)),
+        )
+    } else {
+        (
+            get_from_seed::<PqSealId>(s),
+            get_from_seed::<ImOnlinePqId>(s),
+            get_from_seed::<GrandpaPqId>(s),
+        )
+    };
 
     (
         stash_acc_id,
@@ -112,6 +133,9 @@ pub(crate) fn get_authority_keys_from_seed(s: &str, uniq: bool) -> InitialAuth {
         im_online_id,
         discovery_id,
         beefy_id,
+        pq_seal_id,
+        im_online_pq_id,
+        grandpa_pq_id,
     )
 }
 

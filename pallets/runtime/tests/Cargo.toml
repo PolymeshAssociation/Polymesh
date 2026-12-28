@@ -64,7 +64,8 @@ sp-offchain = { workspace = true, default-features = false }
 sp-staking = { workspace = true, default-features = false }
 sp-consensus-babe = { workspace = true, default-features = false }
 sp-consensus-beefy = { workspace = true, default-features = false }
-sp-consensus-grandpa = { workspace = true, default-features = false }
+sp-consensus-grandpa = { workspace = true, default-features = false, features = ["pq"] }
+sp-consensus-pq-seal = { workspace = true, default-features = false }
 sp-session = { workspace = true, default-features = false }
 sp-authority-discovery = { workspace = true, default-features = false }
 sp-transaction-pool = { workspace = true, default-features = false }
@@ -81,6 +82,8 @@ pallet-beefy-mmr = { workspace = true, default-features = false }
 pallet-election-provider-multi-phase = { workspace = true, default-features = false }
 pallet-grandpa = { workspace = true, default-features = false }
 pallet-im-online = { workspace = true, default-features = false }
+pallet-grandpa-pq = { workspace = true, default-features = false }
+pallet-pq-seal = { workspace = true, default-features = false }
 pallet-indices = { workspace = true, default-features = false }
 pallet-migrations = { workspace = true, default-features = false }
 pallet-mmr = { workspace = true, default-features = false }
@@ -152,6 +155,9 @@ std = [
     "pallet-authority-discovery/std",
     "pallet-base/std",
     "pallet-babe/std",
+    "pallet-grandpa-pq/std",
+    "pallet-pq-seal/std",
+    "sp-consensus-pq-seal/std",
     "pallet-balances/std",
     "pallet-beefy/std",
     "pallet-beefy-mmr/std",

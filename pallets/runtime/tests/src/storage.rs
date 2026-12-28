@@ -333,6 +333,9 @@ mod runtime {
     #[runtime::pallet_index(23)]
     pub type ImOnline = pallet_im_online::Pallet<Runtime>;
 
+    #[runtime::pallet_index(24)]
+    pub type PqSeal = pallet_pq_seal::Pallet<Runtime>;
+
     #[runtime::pallet_index(25)]
     pub type Sudo = pallet_sudo::Pallet<Runtime>;
 
@@ -392,6 +395,9 @@ mod runtime {
 
     #[runtime::pallet_index(44)]
     pub type Relayer = pallet_relayer::Pallet<Runtime>;
+
+    #[runtime::pallet_index(45)]
+    pub type GrandpaPq = pallet_grandpa_pq::Pallet<Runtime>;
 
     #[runtime::pallet_index(48)]
     pub type Preimage = pallet_preimage::Pallet<Runtime>;
@@ -1093,11 +1099,7 @@ pub fn exec<C: Into<RuntimeCall>>(origin: RuntimeOrigin, call: C) -> DispatchRes
         }
     };
 
-    Executive::apply_extrinsic(sign(CheckedExtrinsic {
-        format,
-        function: call.into(),
-    }))
-    .unwrap()
+    Executive::apply_extrinsic(sign(CheckedExtrinsic::new(format, call.into()))).unwrap()
 }
 
 /// Sign given `CheckedExtrinsic` returning an `UncheckedExtrinsic` usable for execution.

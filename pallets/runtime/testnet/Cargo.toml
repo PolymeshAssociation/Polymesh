@@ -65,7 +65,8 @@ sp-offchain = { workspace = true, default-features = false }
 sp-staking = { workspace = true, default-features = false }
 sp-consensus-babe = { workspace = true, default-features = false }
 sp-consensus-beefy = { workspace = true, default-features = false }
-sp-consensus-grandpa = { workspace = true, default-features = false }
+sp-consensus-grandpa = { workspace = true, default-features = false, features = ["pq"] }
+sp-consensus-pq-seal = { workspace = true, default-features = false }
 sp-session = { workspace = true, default-features = false }
 sp-authority-discovery = { workspace = true, default-features = false }
 sp-transaction-pool = { workspace = true, default-features = false }
@@ -81,6 +82,8 @@ pallet-beefy-mmr = { workspace = true, default-features = false }
 pallet-election-provider-multi-phase = { workspace = true, default-features = false }
 pallet-grandpa = { workspace = true, default-features = false }
 pallet-im-online = { workspace = true, default-features = false }
+pallet-grandpa-pq = { workspace = true, default-features = false }
+pallet-pq-seal = { workspace = true, default-features = false }
 pallet-indices = { workspace = true, default-features = false }
 pallet-migrations = { workspace = true, default-features = false }
 pallet-mmr = { workspace = true, default-features = false }
@@ -172,6 +175,8 @@ std = [
     "pallet-group/std",
     "pallet-identity/std",
     "pallet-im-online/std",
+    "pallet-grandpa-pq/std",
+    "pallet-pq-seal/std",
     "pallet-indices/std",
     "pallet-multisig/std",
     "pallet-nft/std",
@@ -210,6 +215,7 @@ std = [
     "sp-block-builder/std",
     "sp-consensus-babe/std",
     "sp-consensus-grandpa/std",
+    "sp-consensus-pq-seal/std",
     "sp-core/std",
     "sp-inherents/std",
     "sp-io/std",
@@ -238,6 +244,7 @@ runtime-benchmarks = [
     "pallet-grandpa/runtime-benchmarks",
     "pallet-group/runtime-benchmarks",
     "pallet-im-online/runtime-benchmarks",
+    "pallet-pq-seal/runtime-benchmarks",
     "pallet-indices/runtime-benchmarks",
     "pallet-multisig/runtime-benchmarks",
     "pallet-nft/runtime-benchmarks",

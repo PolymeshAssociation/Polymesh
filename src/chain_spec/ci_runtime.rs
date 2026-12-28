@@ -49,6 +49,7 @@ fn local_chain_spec(code: &[u8]) -> ChainSpec {
         get_authority_keys_from_seed("Alice", false),
         get_authority_keys_from_seed("Bob", false),
         get_authority_keys_from_seed("Charlie", false),
+        get_authority_keys_from_seed("Dave", false),
     ];
 
     let root_key = seeded_acc_id("Alice");

@@ -22,6 +22,14 @@ pub struct Cli {
     #[arg(long)]
     pub no_hardware_benchmarks: bool,
 
+    /// Accept blocks with a missing or invalid PQ seal in seal phase `Required`, as in `Shadow`.
+    ///
+    /// For restarting a chain whose authors cannot produce valid seals, until root sets a lower
+    /// phase. Blocks produced under it are invalid to nodes without it unless the chain spec lists
+    /// them in `pqSealExemptions`.
+    #[arg(long)]
+    pub pq_seal_override: bool,
+
     #[allow(missing_docs)]
     #[clap(flatten)]
     pub storage_monitor: sc_storage_monitor::StorageMonitorParams,

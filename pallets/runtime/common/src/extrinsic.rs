@@ -252,10 +252,10 @@ where
     if !valid {
         return Err(InvalidTransaction::BadProof.into());
     }
-    Ok(CheckedExtrinsic {
-        format: ExtrinsicFormat::Signed(signed, tx_ext),
+    Ok(CheckedExtrinsic::new(
+        ExtrinsicFormat::Signed(signed, tx_ext),
         function,
-    })
+    ))
 }
 
 impl<Address, E, Lookup> Checkable<Lookup> for UncheckedExtrinsic<Address, MultiSignature, E>

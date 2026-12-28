@@ -228,17 +228,17 @@ where
                     }
                     (BenchmarkCmd::Block(cmd), Network::Other) => {
                         let partial_components =
-                            new_partial::<polymesh_runtime_develop::RuntimeApi>(&mut config)?;
+                            new_partial::<polymesh_runtime_develop::RuntimeApi>(&mut config, false)?;
                         cmd.run(partial_components.client)
                     }
                     (BenchmarkCmd::Block(cmd), Network::Testnet) => {
                         let partial_components =
-                            new_partial::<polymesh_runtime_testnet::RuntimeApi>(&mut config)?;
+                            new_partial::<polymesh_runtime_testnet::RuntimeApi>(&mut config, false)?;
                         cmd.run(partial_components.client)
                     }
                     (BenchmarkCmd::Block(cmd), Network::Mainnet) => {
                         let partial_components =
-                            new_partial::<polymesh_runtime_mainnet::RuntimeApi>(&mut config)?;
+                            new_partial::<polymesh_runtime_mainnet::RuntimeApi>(&mut config, false)?;
                         cmd.run(partial_components.client)
                     }
                     #[cfg(not(feature = "runtime-benchmarks"))]
@@ -249,7 +249,7 @@ where
                     #[cfg(feature = "runtime-benchmarks")]
                     (BenchmarkCmd::Storage(cmd), Network::Other) => {
                         let partial_components =
-                            new_partial::<polymesh_runtime_develop::RuntimeApi>(&mut config)?;
+                            new_partial::<polymesh_runtime_develop::RuntimeApi>(&mut config, false)?;
                         let db = partial_components.backend.expose_db();
                         let storage = partial_components.backend.expose_storage();
                         let shared_trie_cache =
@@ -266,7 +266,7 @@ where
                     #[cfg(feature = "runtime-benchmarks")]
                     (BenchmarkCmd::Storage(cmd), Network::Testnet) => {
                         let partial_components =
-                            new_partial::<polymesh_runtime_testnet::RuntimeApi>(&mut config)?;
+                            new_partial::<polymesh_runtime_testnet::RuntimeApi>(&mut config, false)?;
                         let db = partial_components.backend.expose_db();
                         let storage = partial_components.backend.expose_storage();
                         let shared_trie_cache =
@@ -283,7 +283,7 @@ where
                     #[cfg(feature = "runtime-benchmarks")]
                     (BenchmarkCmd::Storage(cmd), Network::Mainnet) => {
                         let partial_components =
-                            new_partial::<polymesh_runtime_mainnet::RuntimeApi>(&mut config)?;
+                            new_partial::<polymesh_runtime_mainnet::RuntimeApi>(&mut config, false)?;
                         let db = partial_components.backend.expose_db();
                         let storage = partial_components.backend.expose_storage();
                         let shared_trie_cache =
@@ -299,7 +299,7 @@ where
                     }
                     (BenchmarkCmd::Overhead(cmd), Network::Other) => {
                         let partial_components =
-                            new_partial::<polymesh_runtime_develop::RuntimeApi>(&mut config)?;
+                            new_partial::<polymesh_runtime_develop::RuntimeApi>(&mut config, false)?;
                         let ext_builder =
                             RemarkBuilder::<polymesh_runtime_develop::RuntimeApi>::new(
                                 partial_components.client.clone(),
@@ -315,7 +315,7 @@ where
                     }
                     (BenchmarkCmd::Overhead(cmd), Network::Testnet) => {
                         let partial_components =
-                            new_partial::<polymesh_runtime_testnet::RuntimeApi>(&mut config)?;
+                            new_partial::<polymesh_runtime_testnet::RuntimeApi>(&mut config, false)?;
                         let ext_builder =
                             RemarkBuilder::<polymesh_runtime_testnet::RuntimeApi>::new(
                                 partial_components.client.clone(),
@@ -331,7 +331,7 @@ where
                     }
                     (BenchmarkCmd::Overhead(cmd), Network::Mainnet) => {
                         let partial_components =
-                            new_partial::<polymesh_runtime_mainnet::RuntimeApi>(&mut config)?;
+                            new_partial::<polymesh_runtime_mainnet::RuntimeApi>(&mut config, false)?;
                         let ext_builder =
                             RemarkBuilder::<polymesh_runtime_mainnet::RuntimeApi>::new(
                                 partial_components.client.clone(),
@@ -347,7 +347,7 @@ where
                     }
                     (BenchmarkCmd::Extrinsic(cmd), Network::Other) => {
                         let partial_components =
-                            new_partial::<polymesh_runtime_develop::RuntimeApi>(&mut config)?;
+                            new_partial::<polymesh_runtime_develop::RuntimeApi>(&mut config, false)?;
                         // Register the *Remark* and *TKA* builders.
                         let ext_factory = ExtrinsicFactory(vec![
                             Box::new(RemarkBuilder::<polymesh_runtime_develop::RuntimeApi>::new(
@@ -371,7 +371,7 @@ where
                     }
                     (BenchmarkCmd::Extrinsic(cmd), Network::Testnet) => {
                         let partial_components =
-                            new_partial::<polymesh_runtime_testnet::RuntimeApi>(&mut config)?;
+                            new_partial::<polymesh_runtime_testnet::RuntimeApi>(&mut config, false)?;
                         // Register the *Remark* and *TKA* builders.
                         let ext_factory = ExtrinsicFactory(vec![
                             Box::new(RemarkBuilder::<polymesh_runtime_testnet::RuntimeApi>::new(
@@ -395,7 +395,7 @@ where
                     }
                     (BenchmarkCmd::Extrinsic(cmd), Network::Mainnet) => {
                         let partial_components =
-                            new_partial::<polymesh_runtime_mainnet::RuntimeApi>(&mut config)?;
+                            new_partial::<polymesh_runtime_mainnet::RuntimeApi>(&mut config, false)?;
                         // Register the *Remark* and *TKA* builders.
                         let ext_factory = ExtrinsicFactory(vec![
                             Box::new(RemarkBuilder::<polymesh_runtime_mainnet::RuntimeApi>::new(

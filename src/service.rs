@@ -94,6 +94,7 @@ pub trait RuntimeApiCollection:
     + pallet_group_rpc_runtime_api::GroupApi<Block>
     + node_rpc_runtime_api::nft::NFTApi<Block>
     + node_rpc_runtime_api::settlement::SettlementApi<Block>
+    + sp_consensus_pq_seal::PqSealApi<Block>
 {
 }
 
@@ -119,6 +120,7 @@ impl<Api> RuntimeApiCollection for Api where
         + pallet_group_rpc_runtime_api::GroupApi<Block>
         + node_rpc_runtime_api::nft::NFTApi<Block>
         + node_rpc_runtime_api::settlement::SettlementApi<Block>
+        + sp_consensus_pq_seal::PqSealApi<Block>
 {
 }
 
@@ -189,6 +191,17 @@ type FullBeefyBlockImport<InnerBlockImport, R> = beefy::import::BeefyBlockImport
     FullClient<R>,
     InnerBlockImport,
     beefy_primitives::ecdsa_crypto::AuthorityId,
+>;
+/// BABE block import wrapped by the PQ seal import.
+type FullBabeBlockImport<R> = sc_consensus_pq_seal::PqSealBlockImport<
+    sc_consensus_babe::BabeBlockImport<
+        Block,
+        FullClient<R>,
+        FullBeefyBlockImport<FullGrandpaBlockImport<R>, R>,
+        BabeCreateInherentDataProviders<Block>,
+        FullSelectChain,
+    >,
+    FullClient<R>,
 >;
 
 /// The transaction pool type definition.
@@ -289,6 +302,7 @@ fn set_prometheus_registry(config: &mut Configuration) -> Result<(), ServiceErro
 /// Creates a new partial node.
 pub fn new_partial<R>(
     config: &mut Configuration,
+    pq_seal_override: bool,
 ) -> Result<
     sc_service::PartialComponents<
         FullClient<R>,
@@ -299,13 +313,7 @@ pub fn new_partial<R>(
         (
             impl Fn(sc_rpc::SubscriptionTaskExecutor) -> Result<jsonrpsee::RpcModule<()>, ServiceError>,
             (
-                sc_consensus_babe::BabeBlockImport<
-                    Block,
-                    FullClient<R>,
-                    FullBeefyBlockImport<FullGrandpaBlockImport<R>, R>,
-                    BabeCreateInherentDataProviders<Block>,
-                    FullSelectChain,
-                >,
+                FullBabeBlockImport<R>,
                 grandpa::LinkHalf<Block, FullClient<R>, FullSelectChain>,
                 sc_consensus_babe::BabeLink<Block>,
                 beefy::BeefyVoterLinks<Block, beefy_primitives::ecdsa_crypto::AuthorityId>,
@@ -402,6 +410,20 @@ where
         select_chain.clone(),
         OffchainTransactionPoolFactory::new(transaction_pool.clone()),
     )?;
+    let seal_overrides = sc_consensus_pq_seal::SealOverrides {
+        required_as_shadow: pq_seal_override,
+        exemptions: sc_chain_spec::get_extension::<sc_consensus_pq_seal::Exemptions>(
+            config.chain_spec.extensions(),
+        )
+        .cloned()
+        .unwrap_or_default(),
+    };
+    let block_import = sc_consensus_pq_seal::PqSealBlockImport::new(
+        block_import,
+        client.clone(),
+        config.prometheus_registry(),
+        seal_overrides,
+    );
 
     let (import_queue, babe_worker_handle) =
         sc_consensus_babe::import_queue(sc_consensus_babe::ImportQueueParams {
@@ -510,16 +532,8 @@ pub fn new_full_base<N, R>(
     mut config: Configuration,
     enable_beefy: bool,
     disable_hardware_benchmarks: bool,
-    with_startup_data: impl FnOnce(
-        &sc_consensus_babe::BabeBlockImport<
-            Block,
-            FullClient<R>,
-            FullBeefyBlockImport<FullGrandpaBlockImport<R>, R>,
-            BabeCreateInherentDataProviders<Block>,
-            FullSelectChain,
-        >,
-        &sc_consensus_babe::BabeLink<Block>,
-    ),
+    pq_seal_override: bool,
+    with_startup_data: impl FnOnce(&FullBabeBlockImport<R>, &sc_consensus_babe::BabeLink<Block>),
 ) -> Result<NewFullBase<R>, ServiceError>
 where
     N: NetworkBackend<Block, <Block as BlockT>::Hash>,
@@ -553,7 +567,7 @@ where
         select_chain,
         transaction_pool,
         other: (rpc_builder, import_setup, rpc_setup, mut telemetry),
-    } = new_partial(&mut config)?;
+    } = new_partial(&mut config, pq_seal_override)?;
 
     let prometheus_registry = config.prometheus_registry().cloned();
     let metrics = N::register_notification_metrics(
@@ -586,6 +600,16 @@ where
             Arc::clone(&peer_store_handle),
         );
     net_config.add_notification_protocol(grandpa_protocol_config);
+
+    let grandpa_pq_protocol_name =
+        grandpa::pq_protocol_standard_name(&genesis_hash, &config.chain_spec);
+    let (grandpa_pq_protocol_config, grandpa_pq_notification_service) =
+        grandpa::grandpa_pq_peers_set_config::<_, N>(
+            grandpa_pq_protocol_name.clone(),
+            metrics.clone(),
+            Arc::clone(&peer_store_handle),
+        );
+    net_config.add_notification_protocol(grandpa_pq_protocol_config);
 
     let beefy_gossip_proto_name =
         beefy::gossip_protocol_name(&genesis_hash, config.chain_spec.fork_id());
@@ -682,6 +706,11 @@ where
             transaction_pool.clone(),
             prometheus_registry.as_ref(),
             telemetry.as_ref().map(|x| x.handle()),
+        );
+        let proposer = sc_consensus_pq_seal::PqSealProposerFactory::new(
+            proposer,
+            client.clone(),
+            keystore_container.keystore(),
         );
 
         let slot_duration = babe_link.config().slot_duration();
@@ -838,6 +867,11 @@ where
             prometheus_registry: prometheus_registry.clone(),
             shared_voter_state,
             offchain_tx_pool_factory: OffchainTransactionPoolFactory::new(transaction_pool.clone()),
+            pq: Some(grandpa::GrandpaPqParams {
+                protocol_name: grandpa_pq_protocol_name,
+                notification_service: grandpa_pq_notification_service,
+                spawn_handle: Box::new(task_manager.spawn_handle()),
+            }),
         };
 
         // the GRANDPA voter task is considered infallible, i.e.
@@ -896,6 +930,7 @@ pub fn new_full(config: Configuration, cli: Cli) -> TaskResult {
                 config,
                 enable_beefy,
                 cli.no_hardware_benchmarks,
+                cli.pq_seal_override,
             )?
         }
         sc_network::config::NetworkBackendType::Litep2p => {
@@ -903,6 +938,7 @@ pub fn new_full(config: Configuration, cli: Cli) -> TaskResult {
                 config,
                 enable_beefy,
                 cli.no_hardware_benchmarks,
+                cli.pq_seal_override,
             )?
         }
     };
@@ -924,6 +960,7 @@ fn network_new_full_base<N>(
     config: Configuration,
     enable_beefy: bool,
     disable_hardware_benchmarks: bool,
+    pq_seal_override: bool,
 ) -> TaskResult
 where
     N: sc_network::NetworkBackend<Block, <Block as BlockT>::Hash>,
@@ -935,6 +972,7 @@ where
             config,
             enable_beefy,
             disable_hardware_benchmarks,
+            pq_seal_override,
             |_, _| (),
         )
         .map(|data| data.task_manager),
@@ -943,6 +981,7 @@ where
             config,
             enable_beefy,
             disable_hardware_benchmarks,
+            pq_seal_override,
             |_, _| (),
         )
         .map(|data| data.task_manager),
@@ -951,6 +990,7 @@ where
             config,
             enable_beefy,
             disable_hardware_benchmarks,
+            pq_seal_override,
             |_, _| (),
         )
         .map(|data| data.task_manager),
@@ -976,7 +1016,7 @@ where
         import_queue,
         task_manager,
         ..
-    } = new_partial::<R>(config)?;
+    } = new_partial::<R>(config, false)?;
 
     Ok((client, backend, import_queue, task_manager))
 }
