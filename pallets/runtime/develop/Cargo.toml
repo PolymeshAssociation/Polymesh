@@ -53,7 +53,7 @@ codec = { workspace = true, default-features = false, features = ["derive"] }
 scale-info = { workspace = true, default-features = false, features = ["derive"] }
 sp-core = { workspace = true, default-features = false }
 sp-std = { workspace = true, default-features = false }
-sp-io = { workspace = true, default-features = false }
+sp-io = { workspace = true, default-features = false, features = ["chunk-allocator"] }
 sp-runtime = { workspace = true, default-features = false }
 sp-version = { workspace = true, default-features = false }
 sp-api = { workspace = true, default-features = false }

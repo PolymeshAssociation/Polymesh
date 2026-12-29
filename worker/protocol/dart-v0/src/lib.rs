@@ -73,7 +73,7 @@ use polymesh_worker_common::{
 };
 
 #[cfg(not(feature = "impl_protocol"))]
-use polymesh_worker_extension::*;
+compile_error!("dart-v0 only supports `impl_protocol` builds (the `polkavm` and `wasm` modules)");
 
 #[cfg(feature = "native")]
 use sp_std::vec::Vec;

@@ -924,7 +924,7 @@ impl<T: Config> DartUserInner<T> {
     ) -> MediatorAffirmationProof<PolymeshLimits> {
         let leg_enc = off_chain.get_settlement_leg(leg_ref);
         let leg = leg_enc
-            .decrypt(LegRole::mediator(0), &self.keys)
+            .decrypt_partial(LegRole::mediator(0), &self.keys)
             .expect("Failed to decrypt leg");
 
         if let Some((asset_id, amount)) = verify {
@@ -932,7 +932,7 @@ impl<T: Config> DartUserInner<T> {
                 asset_id == leg.asset_id,
                 "Asset ID mismatch in encrypted leg"
             );
-            assert!(amount == leg.amount(), "Amount mismatch in encrypted leg");
+            assert!(amount == leg.amount, "Amount mismatch in encrypted leg");
         }
 
         // Generate the mediator affirmation proof.
