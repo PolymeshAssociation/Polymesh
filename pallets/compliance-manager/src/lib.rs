@@ -899,6 +899,15 @@ impl<T: Config> Pallet<T> {
 }
 
 impl<T: Config> ComplianceFnConfig for Pallet<T> {
+    fn max_compliance_weight() -> Weight {
+        // Every condition adds at least one to the complexity, which is capped at `MaxConditionComplexity`.
+        // Per unit of complexity, the heaviest condition is a single claim checked against a single
+        // default issuer, or an external agent check (see `fetch_context`).
+        <T as Config>::WeightInfo::is_condition_satisfied(1, 1)
+            .max(<T as Config>::WeightInfo::is_identity_condition(1))
+            .saturating_mul(T::MaxConditionComplexity::get().into())
+    }
+
     fn is_compliant(
         asset_id: &AssetId,
         sender_did: IdentityId,

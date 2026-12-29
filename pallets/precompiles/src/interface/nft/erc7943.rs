@@ -27,10 +27,8 @@ use pallet_nft::WeightInfo as NFTWeightInfo;
 use polymesh_precompiles::{INonFungibleAsset, INonFungibleAssetEvents};
 use polymesh_primitives::asset::AssetId;
 use polymesh_primitives::nft::NFTs;
-use polymesh_primitives::WeightMeter;
-use sp_runtime::Weight;
 
-use crate::common::{revert, Common, ERR_WEIGHT_LIMIT_EXCEEDED};
+use crate::common::Common;
 use crate::interface::nft::NonFungibleAssetInterface;
 use crate::Config;
 
@@ -41,31 +39,20 @@ impl<T: Config> NonFungibleAssetInterface<T> {
         call: &INonFungibleAsset::canTransferCall,
         env: &mut impl Ext<T = T>,
     ) -> Result<Vec<u8>, Error> {
-        let best_case_weight =
-            <T as pallet_nft::Config>::WeightInfo::nft_transfer_report_best_case();
-        let worst_case_weight =
-            <T as pallet_nft::Config>::WeightInfo::nft_transfer_report_worst_case();
-        let charged = env.charge(worst_case_weight)?;
-
         let nft_id = Self::nft_id(call.tokenId)?;
         let from = Common::<T>::asset_holder(env, call.from)?;
         let to = Common::<T>::asset_holder(env, call.to)?;
         let nfts = NFTs::new_unverified(asset_id, vec![nft_id]);
 
         // The best case covers the fixed work, the meter only gets the variable rest
-        let mut weight_meter = WeightMeter::from_limit_unchecked(
-            Weight::zero(),
-            worst_case_weight.saturating_sub(best_case_weight),
-        );
-        let can_transfer =
-            pallet_nft::Pallet::<T>::can_transfer_funds(&from, &to, &nfts, &mut weight_meter);
-
-        if weight_meter.limit_exceeded() {
-            return Err(revert(ERR_WEIGHT_LIMIT_EXCEEDED));
-        }
-
-        let real_consumed_weight = best_case_weight.saturating_add(weight_meter.consumed());
-        env.adjust_gas(charged, real_consumed_weight.min(worst_case_weight));
+        let can_transfer = Common::<T>::metered_check(
+            env,
+            <T as pallet_nft::Config>::WeightInfo::nft_transfer_report_best_case(),
+            pallet_nft::Pallet::<T>::can_transfer_funds_max_metered_weight(),
+            |weight_meter| {
+                pallet_nft::Pallet::<T>::can_transfer_funds(&from, &to, &nfts, weight_meter)
+            },
+        )?;
 
         Ok(INonFungibleAsset::canTransferCall::abi_encode_returns(
             &can_transfer,
@@ -145,32 +132,22 @@ impl<T: Config> NonFungibleAssetInterface<T> {
         call: &INonFungibleAsset::canSendCall,
         env: &mut impl Ext<T = T>,
     ) -> Result<Vec<u8>, Error> {
-        let best_case_weight =
-            <T as pallet_asset::Config>::WeightInfo::transfer_is_allowed_for_holder_best_case();
-        let worst_case_weight =
-            <T as pallet_asset::Config>::WeightInfo::transfer_is_allowed_for_holder_worst_case();
-        let charged = env.charge(worst_case_weight)?;
-
         let sender = Common::<T>::asset_holder(env, call.account)?;
 
         // The best case covers the fixed work, the meter only gets the variable rest
-        let mut weight_meter = WeightMeter::from_limit_unchecked(
-            Weight::zero(),
-            worst_case_weight.saturating_sub(best_case_weight),
-        );
-        let allowed = pallet_asset::Pallet::<T>::transfer_is_allowed_for_holder(
-            &sender,
-            &asset_id,
-            true,
-            &mut weight_meter,
-        );
-
-        if weight_meter.limit_exceeded() {
-            return Err(revert(ERR_WEIGHT_LIMIT_EXCEEDED));
-        }
-
-        let real_consumed_weight = best_case_weight.saturating_add(weight_meter.consumed());
-        env.adjust_gas(charged, real_consumed_weight.min(worst_case_weight));
+        let allowed = Common::<T>::metered_check(
+            env,
+            <T as pallet_asset::Config>::WeightInfo::transfer_is_allowed_for_holder_best_case(),
+            pallet_asset::Pallet::<T>::transfer_is_allowed_for_holder_max_metered_weight(),
+            |weight_meter| {
+                pallet_asset::Pallet::<T>::transfer_is_allowed_for_holder(
+                    &sender,
+                    &asset_id,
+                    true,
+                    weight_meter,
+                )
+            },
+        )?;
 
         Ok(INonFungibleAsset::canSendCall::abi_encode_returns(&allowed))
     }
@@ -181,32 +158,22 @@ impl<T: Config> NonFungibleAssetInterface<T> {
         call: &INonFungibleAsset::canReceiveCall,
         env: &mut impl Ext<T = T>,
     ) -> Result<Vec<u8>, Error> {
-        let best_case_weight =
-            <T as pallet_asset::Config>::WeightInfo::transfer_is_allowed_for_holder_best_case();
-        let worst_case_weight =
-            <T as pallet_asset::Config>::WeightInfo::transfer_is_allowed_for_holder_worst_case();
-        let charged = env.charge(worst_case_weight)?;
-
         let receiver = Common::<T>::asset_holder(env, call.account)?;
 
         // The best case covers the fixed work, the meter only gets the variable rest
-        let mut weight_meter = WeightMeter::from_limit_unchecked(
-            Weight::zero(),
-            worst_case_weight.saturating_sub(best_case_weight),
-        );
-        let allowed = pallet_asset::Pallet::<T>::transfer_is_allowed_for_holder(
-            &receiver,
-            &asset_id,
-            false,
-            &mut weight_meter,
-        );
-
-        if weight_meter.limit_exceeded() {
-            return Err(revert(ERR_WEIGHT_LIMIT_EXCEEDED));
-        }
-
-        let real_consumed_weight = best_case_weight.saturating_add(weight_meter.consumed());
-        env.adjust_gas(charged, real_consumed_weight.min(worst_case_weight));
+        let allowed = Common::<T>::metered_check(
+            env,
+            <T as pallet_asset::Config>::WeightInfo::transfer_is_allowed_for_holder_best_case(),
+            pallet_asset::Pallet::<T>::transfer_is_allowed_for_holder_max_metered_weight(),
+            |weight_meter| {
+                pallet_asset::Pallet::<T>::transfer_is_allowed_for_holder(
+                    &receiver,
+                    &asset_id,
+                    false,
+                    weight_meter,
+                )
+            },
+        )?;
 
         Ok(INonFungibleAsset::canReceiveCall::abi_encode_returns(
             &allowed,

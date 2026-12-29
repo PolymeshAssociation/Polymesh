@@ -70,11 +70,15 @@ bounds-checked (:1304) and **invalidate pending proposals** (:1306); max 50 sign
 - `approve(ms, id, max_weight)` (idx 2, :280 → :1060-1098): signer-only; proposal Active,
   unexpired, not invalidated (:906-927, `LastInvalidProposal` :1327-1335); `AlreadyVoted` guard
   (:1069-1072); executes at threshold (:1081).
-- Execution (:1101-1168): call taken from storage; `max_weight` must cover the call
-  (`MaxWeightTooLow` :1117-1122); dispatched as `Signed(multisig)` wrapped in
-  **`with_call_metadata`** (:1125, permission checks see the inner call — doc 02 §3) with a
-  reentrancy guard (`NestingNotAllowed` :1127-1135); state → `ExecutionSuccessful/Failed`;
-  `ProposalExecuted { result }`.
+- Execution (`execute_proposal`): before decoding, `max_weight` must cover the weight recorded
+  in `ProposalWeights` at creation (`MIN_PROPOSAL_WEIGHT` for proposals created before weights
+  were recorded); after decoding, it must also cover the call weight plus decode cost under
+  current weights (`MaxWeightTooLow`, rolled back). `approve_join_identity` passes the larger of
+  the current `join_identity` execution weight and the recorded one, so a weight change cannot
+  strand the proposal.
+  Dispatched as `Signed(multisig)` wrapped in **`with_call_metadata`** (:1125, permission
+  checks see the inner call — doc 02 §3) with a reentrancy guard (`NestingNotAllowed`
+  :1127-1135); state → `ExecutionSuccessful/Failed`; `ProposalExecuted { result }`.
 - `reject(ms, id, max_weight)` (idx 3, :301 → :1171-1221): proposer may retract while sole
   approver (:1183-1190); rejection quorum `rejections > NumberOfSigners − threshold` ⇒
   `Rejected` and proposal removed (:1203-1216).

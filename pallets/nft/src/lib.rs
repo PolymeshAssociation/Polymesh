@@ -465,7 +465,8 @@ pub mod pallet {
         ///   operator for the collection.
         ///
         /// # Permissions
-        /// * Asset
+        /// * Extrinsic only. The asset permissions of a secondary key are not checked,
+        ///   as they scope agent actions rather than approvals made by a holder.
         #[pallet::call_index(5)]
         #[pallet::weight(<T as Config>::WeightInfo::approve())]
         pub fn approve(
@@ -493,7 +494,8 @@ pub mod pallet {
         /// * `approved` - `true` to grant, `false` to revoke.
         ///
         /// # Permissions
-        /// * Asset
+        /// * Extrinsic only. The asset permissions of a secondary key are not checked,
+        ///   as they scope agent actions rather than approvals made by a holder.
         #[pallet::call_index(6)]
         #[pallet::weight(<T as Config>::WeightInfo::set_approval_for_all())]
         pub fn set_approval_for_all(
@@ -1407,6 +1409,12 @@ impl<T: Config> Pallet<T> {
         pallet_asset::Pallet::<T>::ensure_holder_is_not_frozen(sender, nfts.asset_id())?;
         pallet_asset::Pallet::<T>::ensure_asset_is_not_frozen(nfts.asset_id())?;
         Self::ensure_nft_ownership(sender, nfts)
+    }
+
+    /// Returns an upper bound of the weight [`Self::can_transfer_funds`] can consume from its
+    /// weight meter.
+    pub fn can_transfer_funds_max_metered_weight() -> Weight {
+        T::Compliance::max_compliance_weight()
     }
 
     /// Returns `true` if `Settlement::transfer_funds` can move `nfts` from `sender` to `receiver`..
