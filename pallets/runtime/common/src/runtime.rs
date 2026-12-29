@@ -1139,7 +1139,8 @@ macro_rules! runtime_apis {
 
         /// Unchecked extrinsic type as expected by this runtime.
         ///
-        /// Adds the signature scheme's verification weight (see `polymesh_runtime_common::extrinsic`).
+        /// Adds the signature scheme's verification weight (`frame_system::Config::VerifyWeightInfo`),
+        /// charged through `CheckedExtrinsic::extra_signature_weight`.
         pub type UncheckedExtrinsic = pallet_revive::evm::runtime::UncheckedExtrinsic<Address, polymesh_primitives::Signature, EthExtraImpl>;
         /// The payload being signed in transactions.
         pub type SignedPayload = generic::SignedPayload<RuntimeCall, TxExtension>;
