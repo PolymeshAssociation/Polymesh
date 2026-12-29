@@ -66,7 +66,7 @@ Default: caller pays (:285). Special-cased calls (matched even when wrapped in
 | `Identity::remove_authorization { auth_issuer_pays: true }` (target = caller) | auth issuer's primary key (:221-241) |
 | `MultiSig::accept_multisig_signer` | `AddMultiSigSigner` auth issuer's primary key (:133-140) |
 | `MultiSig::approve_join_identity` | JoinIdentity auth issuer's primary key; AlreadyVoted pre-check (:141-159) |
-| `MultiSig::approve` / `reject` / `create_proposal` | multisig's `PayingDid` primary key, else the multisig account (:160-183, `get_multisig_payer` :92-111); duplicate votes rejected at pool level (`AlreadyVoted`) |
+| `MultiSig::approve` / `reject` / `create_proposal` | multisig's `PayingDid` primary key, else the multisig account (:160-183, `get_multisig_payer` :92-111); duplicate votes rejected at pool level (`AlreadyVoted`), except a proposer's `reject` while the proposal is active and they are the sole voter |
 | `Relayer::accept_subsidy` (pending subsidy exists) | the prospective **paying key** (:247-255) |
 
 Auth-based redirection requires a valid, unexpired auth with retries left

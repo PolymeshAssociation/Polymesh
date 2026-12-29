@@ -951,6 +951,24 @@ impl<T: Config> Pallet<T> {
         }
     }
 
+    /// Returns `true` if the only vote on the proposal is a single approval.
+    ///
+    /// The proposer's approval is recorded when the proposal is created, so a signer who has
+    /// voted on such a proposal is its proposer.
+    fn has_only_proposer_vote(vote_count: &ProposalVoteCount) -> bool {
+        vote_count.approvals == 1 && vote_count.rejections == 0
+    }
+
+    /// Returns `true` if a signer who has already voted on the proposal can still reject it.
+    ///
+    /// Only the proposer can do this, while the proposal is active and no one else has voted.
+    pub fn can_voter_reject(multisig: &T::AccountId, proposal_id: u64) -> bool {
+        Self::ensure_proposal_is_active(multisig, proposal_id).is_ok()
+            && ProposalVoteCounts::<T>::get(multisig, proposal_id).map_or(false, |vote_count| {
+                Self::has_only_proposer_vote(&vote_count)
+            })
+    }
+
     fn base_authorize_signers(
         caller_did: IdentityId,
         multisig: &T::AccountId,
@@ -1216,7 +1234,7 @@ impl<T: Config> Pallet<T> {
         // Only allow the original proposer to change their vote if no one else has voted
         let mut proposal_owner = false;
         if Votes::<T>::get((multisig, proposal_id), &signer) {
-            if vote_count.rejections != 0 || vote_count.approvals != 1 {
+            if !Self::has_only_proposer_vote(&vote_count) {
                 return Err(Error::<T>::AlreadyVoted.into());
             }
             proposal_owner = true;
