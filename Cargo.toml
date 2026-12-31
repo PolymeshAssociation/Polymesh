@@ -451,6 +451,7 @@ sc-consensus-babe = { workspace = true }
 sc-consensus-beefy = { workspace = true }
 sc-consensus-grandpa = { workspace = true }
 sc-consensus-pq-seal = { workspace = true }
+sc-keystore = { workspace = true }
 sc-consensus-slots = { workspace = true }
 sc-executor = { workspace = true }
 sc-network = { workspace = true }
@@ -587,6 +588,8 @@ ci-runtime = ["polymesh-runtime-develop/ci-runtime"]
 
 # Rehearsal attacker node: PQ GRANDPA votes and PQ seals with one flipped byte.
 pq-attack = ["sc-consensus-grandpa/pq-attack", "sc-consensus-pq-seal/pq-attack"]
+# Rehearsal attacker node: ImOnline heartbeat PQ signatures with one flipped byte.
+pq-attack-heartbeat = ["sc-keystore/pq-attack-heartbeat"]
 
 metadata-hash = [
     "polymesh-runtime-develop/metadata-hash",
@@ -613,3 +616,4 @@ std = [
     "polymesh-worker-extension/std",
     "polymesh-worker-native/std",
 ]
+

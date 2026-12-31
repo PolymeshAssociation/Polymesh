@@ -126,6 +126,50 @@ To access the Polymesh Chain using the [Web Interface] do the following:
 
 3. Reload the page.
 
+## Post-quantum consensus
+
+BABE blocks carry an ML-DSA-65 seal beside the sr25519 one, GRANDPA votes carry an ML-DSA-65
+signature beside the ed25519 one, and ImOnline heartbeats are signed with both. Each engine has
+its own phase, set by root: `Off` (PQ signatures not produced), `Shadow` (produced and checked, a
+missing or invalid one is logged and counted) and `Required` (a missing or invalid one is
+rejected). The design is in [docs/plans/pqc-parallel-consensus.md](docs/plans/pqc-parallel-consensus.md).
+
+A four-validator `local` chain (Alice, Bob, Charlie, Dave) with every session key, including the
+PQ seal (`pqsl`), GRANDPA PQ (`grpq`) and ImOnline PQ (`impq`) keys:
+
+```bash
+cargo build --release --features ci-runtime
+cargo build --release --features ci-runtime --example pq_tx
+scripts/pq-local-net.sh
+```
+
+Validator i serves RPC on port 9950+i. The header of `scripts/pq-local-net.sh` lists the options for
+starting a subset, another binary for one validator, or a validator without some keys.
+
+The phases are moved with polkadot-sdk's `substrate/bin/node/scripts/pq-net.py`, run from the
+polkadot-sdk root against this net:
+
+```bash
+export PQ_BIN=../Polymesh/target/release/polymesh
+export PQ_TOOL=../Polymesh/target/release/examples/pq_tx
+export PQ_SESSION_KEYS="grandpa:gran:32,babe:babe:32,im_online:imon:32,authority_discovery:audi:32,beefy:beef:33,pq_seal:pqsl:1952,im_online_pq:impq:1952,grandpa_pq:grpq:1952"
+python3 substrate/bin/node/scripts/pq-net.py phase shadow           # BABE seal
+python3 substrate/bin/node/scripts/pq-net.py grandpa-phase shadow   # GRANDPA, from the next set
+python3 substrate/bin/node/scripts/pq-net.py status
+python3 substrate/bin/node/scripts/pq-net.py grandpa
+```
+
+Recovery when a phase stops the chain:
+
+- GRANDPA stalled under `Required`: `pq-net.py grandpa-force-phase shadow DELAY BEST_FINALIZED`
+  enacts a lower phase without finality. The next release lists the forced change in the chain
+  spec extension `grandpaForcedChanges`, so warp sync can cross it. Until nodes run that release,
+  fresh nodes sync with `--sync full`.
+- BABE halted under `Required` (no author can seal): restart the validators with
+  `--pq-seal-override`, which reads `Required` as `Shadow`, and lower the phase with
+  `pq-net.py phase shadow`. The next release lists the blocks authored under the flag in the chain
+  spec extension `pqSealExemptions`, and the validators restart without it.
+
 # Unit Tests
 
 Unit tests are packaged with the Rust code. To run these, you can execute:

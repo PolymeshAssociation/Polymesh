@@ -15,6 +15,7 @@ pallet-beefy-mmr = { workspace = true, default-features = false }
 pallet-im-online = { workspace = true, default-features = false }
 pallet-indices = { workspace = true, default-features = false }
 pallet-grandpa = { workspace = true, default-features = false }
+pallet-grandpa-pq = { workspace = true, default-features = false }
 pallet-migrations = { workspace = true, default-features = false }
 pallet-mmr = { workspace = true, default-features = false }
 pallet-preimage = { workspace = true, default-features = false }
@@ -63,6 +64,7 @@ std = [
     "pallet-compliance-manager/std",
     "pallet-corporate-actions/std",
     "pallet-grandpa/std",
+    "pallet-grandpa-pq/std",
     "pallet-group/std",
     "pallet-identity/std",
     "pallet-im-online/std",

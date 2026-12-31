@@ -616,6 +616,7 @@ mod benches {
         [pallet_indices, Indices]
         [pallet_session, SessionBench::<Runtime>]
         [pallet_grandpa, Grandpa]
+        [pallet_grandpa_pq, GrandpaPq]
         [pallet_scheduler, Scheduler]
         [pallet_staking, Staking]
         [pallet_validators, Validators]

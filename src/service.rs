@@ -418,6 +418,8 @@ where
         .cloned()
         .unwrap_or_default(),
     };
+    // Outermost, so the PQ seal is stripped and checked before BABE records the block's epoch
+    // data and fork choice, and before the runtime, which rejects an unknown seal, executes it.
     let block_import = sc_consensus_pq_seal::PqSealBlockImport::new(
         block_import,
         client.clone(),
@@ -638,7 +640,11 @@ where
     let warp_sync = Arc::new(grandpa::warp_proof::NetworkProvider::new(
         backend.clone(),
         import_setup.1.shared_authority_set().clone(),
-        Vec::default(),
+        sc_chain_spec::get_extension::<crate::chain_spec::common::GrandpaForcedChanges>(
+            config.chain_spec.extensions(),
+        )
+        .map(|changes| changes.hard_forks())
+        .unwrap_or_default(),
     ));
 
     let (network, system_rpc_tx, tx_handler_controller, sync_service) =

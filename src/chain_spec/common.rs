@@ -53,9 +53,45 @@ pub(crate) type AccountPublic = <Signature as Verify>::Signer;
 pub struct Extensions {
     /// The light sync state extension used by the sync-state rpc.
     pub light_sync_state: sc_sync_state_rpc::LightSyncStateExtension,
-    /// Blocks accepted without a valid PQ seal.
+    /// Blocks accepted without a valid PQ seal: those a halted chain authored under
+    /// `--pq-seal-override`, so that nodes need no flag to sync them.
     #[serde(default)]
     pub pq_seal_exemptions: sc_consensus_pq_seal::Exemptions,
+    /// GRANDPA forced changes that warp sync crosses.
+    #[serde(default)]
+    pub grandpa_forced_changes: GrandpaForcedChanges,
+}
+
+/// GRANDPA forced changes listed in the chain spec extension `grandpaForcedChanges`.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct GrandpaForcedChanges(pub Vec<GrandpaForcedChange>);
+
+/// A GRANDPA forced change. `number` and `hash` name the last block of the old set, the
+/// `median_last_finalized` of the forced change. `set_id` and `authorities` are the new set.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GrandpaForcedChange {
+    pub set_id: u64,
+    pub number: BlockNumber,
+    pub hash: sp_core::H256,
+    pub authorities: Vec<(GrandpaId, u64)>,
+}
+
+impl GrandpaForcedChanges {
+    /// The forced changes as warp sync hard forks.
+    pub fn hard_forks(
+        &self,
+    ) -> Vec<sc_consensus_grandpa::AuthoritySetHardFork<polymesh_primitives::Block>> {
+        self.0
+            .iter()
+            .map(|change| sc_consensus_grandpa::AuthoritySetHardFork {
+                set_id: change.set_id,
+                block: (change.hash, change.number),
+                authorities: change.authorities.clone(),
+                last_finalized: None,
+            })
+            .collect()
+    }
 }
 
 /// Specialized `ChainSpec`.

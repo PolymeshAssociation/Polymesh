@@ -233,6 +233,7 @@ runtime-benchmarks = [
 	"pallet-confidential-assets/runtime-benchmarks",
     "pallet-corporate-actions/runtime-benchmarks",
     "pallet-grandpa/runtime-benchmarks",
+    "pallet-grandpa-pq/runtime-benchmarks",
     "pallet-group/runtime-benchmarks",
     "pallet-im-online/runtime-benchmarks",
     "pallet-pq-seal/runtime-benchmarks",

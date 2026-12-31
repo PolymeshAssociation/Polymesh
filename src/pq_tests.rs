@@ -462,19 +462,17 @@ fn seal_key_wasm_call_time() {
     for n in [4usize, 100] {
         let mut ext = new_ext(PqPhase::Required, PqPhase::Off);
         let keys = ext.execute_with(|| {
-            let pad = |keys: Vec<sp_consensus_pq_seal::AuthorityId>| {
-                let padded = keys.iter().cycle().take(n).cloned().collect::<Vec<_>>();
-                (
-                    keys[0].clone(),
-                    frame_support::WeakBoundedVec::force_from(padded, None),
-                )
-            };
-            let (current, current_set) =
-                pad(pallet_pq_seal::Authorities::<Runtime>::get().to_vec());
-            let (next, next_set) = pad(pallet_pq_seal::NextAuthorities::<Runtime>::get().to_vec());
-            pallet_pq_seal::Authorities::<Runtime>::put(current_set);
-            pallet_pq_seal::NextAuthorities::<Runtime>::put(next_set);
-            [current, next]
+            let current = pallet_pq_seal::Pallet::<Runtime>::seal_keys(false);
+            let next = pallet_pq_seal::Pallet::<Runtime>::seal_keys(true);
+            for (index, key) in (0..n as u32).zip(current.iter().cycle()) {
+                pallet_pq_seal::Authorities::<Runtime>::insert(index, key);
+            }
+            for (index, key) in (0..n as u32).zip(next.iter().cycle()) {
+                pallet_pq_seal::NextAuthorities::<Runtime>::insert(index, key);
+            }
+            pallet_pq_seal::AuthorityCount::<Runtime>::put(n as u32);
+            pallet_pq_seal::NextAuthorityCount::<Runtime>::put(n as u32);
+            [current[0].clone(), next[0].clone()]
         });
         if n == 4 {
             time(&mut ext, "Core_version", &[]);

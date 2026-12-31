@@ -30,6 +30,7 @@ pub mod pallet_corporate_actions;
 pub mod pallet_corporate_ballot;
 pub mod pallet_external_agents;
 pub mod pallet_grandpa;
+pub mod pallet_grandpa_pq;
 pub mod pallet_group;
 pub mod pallet_identity;
 pub mod pallet_im_online;

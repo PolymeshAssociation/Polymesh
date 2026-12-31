@@ -16,7 +16,6 @@ mod pq_signing_tests {
     use polymesh_api::client::{
         AccountId, KeypairSigner, MultiPublicKey, MultiSignature, Signer, UpgradedHybridPair,
     };
-    use sp_core::Pair as _;
     use polymesh_api::types::polymesh_primitives::{
         authorization::AuthorizationData,
         secondary_key::{KeyRecord, Signatory},
@@ -271,16 +270,17 @@ mod pq_signing_tests {
         let did = user.did.expect("did");
 
         // The same sr25519 key the tester derived for the user.
-        let ec = sp_core::sr25519::Pair::from_string(
+        let ec = <sp_core::sr25519::Pair as sp_core::Pair>::from_string(
             &format!("//{}_PqUpgrade", tester.get_seed()),
             None,
         )?;
-        let pq = ml_dsa65::Pair::from_string(
+        let pq = <ml_dsa65::Pair as sp_core::Pair>::from_string(
             &format!("//{}_PqUpgradePq", tester.get_seed()),
             None,
         )?;
         let pair = HybridPair::new(Arc::new(ec), Arc::new(pq));
-        assert_eq!(pair.upgraded_account_id(), user.account());
+        let account: sp_core::crypto::AccountId32 = user.account().into();
+        assert_eq!(pair.upgraded_account_id(), account);
 
         // 1. Register the hybrid key: signed by the classical key, with a PQ proof.
         tester
@@ -304,7 +304,10 @@ mod pq_signing_tests {
             .transfer_with_memo(peer.account().into(), ONE_POLYX, None)?
             .submit_and_watch(&mut user)
             .await;
-        assert!(res.is_err(), "classical signature after upgrade must be rejected");
+        assert!(
+            res.is_err(),
+            "classical signature after upgrade must be rejected"
+        );
 
         // 3. The hybrid key signs for the same account and identity.
         let upgraded = UpgradedHybridPair(pair);

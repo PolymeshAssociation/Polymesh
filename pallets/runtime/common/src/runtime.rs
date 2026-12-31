@@ -371,7 +371,7 @@ macro_rules! misc_pallet_impls {
                 pallet_grandpa_pq::PqKeyOwnerProofSystem<Historical>,
                 ReportLongevity,
             >;
-            type WeightInfo = ();
+            type WeightInfo = polymesh_weights::pallet_grandpa_pq::SubstrateWeight;
         }
 
         /// The seal phase, which the post-quantum heartbeat signature follows.

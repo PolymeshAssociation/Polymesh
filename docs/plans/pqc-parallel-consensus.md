@@ -22,7 +22,7 @@ ML-DSA-65 key under the `fn-dsa` feature, as in the plan.
 
 | # | Decision | Reason |
 |---|---|---|
-| 1 | SDK branch `pqc-parallel-consensus` from `polymesh-v8-stable2603-7-pqc` (`e8dfddc2`); Polymesh branch `pqc-parallel-consensus` from `pqc-multisignature-poc` (`11553b1e`); polymesh-api stays on `pqc-multisignature-poc` | `polymesh-v8-stable2603-7-pqc` is `pqc-upstream` plus account-side work (verify weights, deposits, `pq-runtime-verify`); it has the PQ schemes, host functions and keystore. `pqc-multisignature-poc` has PQ accounts, which root and stash accounts need before any phase protects against a CRQC (§7) |
+| 1 | SDK branch `pqc-parallel-consensus` from `polymesh-v8-stable2603-7-pqc` (`9895242a`); Polymesh branch `pqc-parallel-consensus` from `pqc-multisignature-poc` (`11553b1e`); polymesh-api stays on `pqc-multisignature-poc` | `polymesh-v8-stable2603-7-pqc` is `pqc-upstream` plus account-side work (verify weights, deposits, `pq-runtime-verify`); it has the PQ schemes, host functions and keystore. `pqc-multisignature-poc` has PQ accounts, which root and stash accounts need before any phase protects against a CRQC (§7) |
 | 2 | Phases 0 to 3 per engine: BABE seal, GRANDPA votes; ImOnline follows BABE | Each engine fails and recovers on its own |
 | 3 | Classical messages stay byte-identical to upstream in every phase. PQ messages travel beside them: a seal item, a second gossip protocol, a second heartbeat signature | A phase can then drop back to classical without touching the classical path |
 | 4 | BABE phase in runtime storage, read at the parent block. GRANDPA phase per authority set, announced in the set-change digest | §1.2 |
@@ -88,7 +88,8 @@ phase.
 - `pallet-pq-seal`: `SealRequired` becomes `Phase: PqPhase`; `set_seal_required` becomes
   `set_phase(p)`, `AdminOrigin`, refused above `Shadow` while a placeholder is current or queued.
   `PlaceholderKeys` counts them at each session change, against `Pallet::placeholder(who)`, which
-  the upgrade migration uses too.
+  the upgrade migration uses too. The seal keys are maps by authority index, `Authorities` and
+  `NextAuthorities`, with `AuthorityCount` and `NextAuthorityCount`, so `seal_key` reads one key.
 - `sc-consensus-pq-seal`, `PqSealProposer::seal`: seal when the phase is at least `Shadow` and the
   key is in the keystore.
 - `PqSealBlockImport::process` / `verify_seal`: move a present seal to `post_digests[0]` in every
@@ -128,7 +129,9 @@ nodes, so Phase 2 waits until the counters have stayed at zero on every node.
   - `Required`: both, in every source.
 - Weight: the `validate_unsigned_and_then_heartbeat` benchmark runs `check_pq_signature` beside
   `validate_unsigned`, so its result covers one ML-DSA verify and the `PqKeys` read in every phase.
-  The upstream `SubstrateWeight` numbers are not re-run; plan §0.11 has the PQ-only figures.
+  The upstream `SubstrateWeight` numbers are not re-run. Polymesh's (step 11) are 111 µs + 0.877
+  µs per key, 6 reads, against 98.9 µs + 0.036 µs per key and 4 reads classical; the per-key term is
+  decoding the 1,952 B `impq` keys of `PqKeys`.
 
 The `InBlock` skip matters. The default `pre_dispatch` calls `validate_unsigned` with
 `TransactionSource::InBlock` (`primitives/runtime/src/traits/mod.rs`), so heartbeat checks run in
@@ -241,13 +244,14 @@ Module `pq`, behind the crate's `pq` feature:
 | Outgoing | `OutgoingMessages::start_send`, `CommitsOut` | For a set in phase `Shadow` or above, the vote after the `has_voted` substitution goes to the `grandpa-pq` task, which signs $\rho_i$ with $R_i$, puts it in the pairing and gossips the `PqVote`. A keystore without $R_i$ logs once per set. `CommitsOut` and `gossip_commit` add a `PqCommit` built from the pairing; a commit missing any $\rho_i$ goes out classical only |
 | Incoming votes | `NetworkBridge::round_communication` | Each classical vote, the local voter's included, and each valid `PqVote` go to the pairing, keyed $(s, r, i, stage)$, at most two votes of each kind; rounds leave it 3 rounds back, and a classical vote of another voter then unmatched counts `missing` (no PQ vote of its voter and stage) or `mismatch`. Phase 1: the classical stream is unchanged. Phase 2: a classical vote reaches the voter only once a `PqVote` with its message is in; until then the pairing holds it and releases it into the round's stream when the `PqVote` verifies. A vote still held when its round leaves is dropped |
 | Commits, catch-ups | `incoming_global`, `pq_incoming_global` | Phase 2: `incoming_global` drops classical commits and catch-ups; checked `PqCommit` and `PqCatchUp` reach the voter instead. A good commit is noted (`note_commit_finalized`) and gossiped on `/grandpa/1` as well, for nodes without `/grandpa-pq/1`; a bad one costs its sender `INVALID_COMMIT`. A processed catch-up ends the pending request. A node answers a catch-up request it answers on `/grandpa/1` (`CatchUpReply`) with a `PqCatchUp` when every vote has its $\rho_i$ |
-| Persistence | `environment.rs`, `aux_schema.rs` | Phase 2: `grandpa_pq_completed_round`, the $\rho_i$ of the votes of the last completed round, rewritten when a round completes or concludes. At start it is registered with the PQ gossip engine and answers catch-ups. `grandpa_completed_round` stays classical |
-| Justifications | `environment::finalize_block`, `GrandpaBlockImport` | Phase 1 and above: the voter builds `PqJustification` from the pairing and stores it under `FRNQ` after `FRNK`, through `Finalizer::append_justification` (new in `sc-client-api`), and as `grandpa_pq_best_justification` beside `grandpa_best_justification`. Under Phase 1 the voter finalizes once the classical precommits are in, often before the last `PqVote`, so a block may get `FRNK` alone; under Phase 2 every counted precommit is paired. On import `FRNK` and `FRNQ` come together: from the block, or through `JustificationImport::import_justifications` (new in `sc-consensus`, called by the import queue with every justification of a block). A valid `FRNQ` is stored. Phase 2: a `FRNK` justification counts only with a valid `FRNQ`; a missing one is `OutdatedJustification`, so sync asks another peer without banning, an invalid one fails the import |
-| Finality and warp proofs | `warp_proof.rs` | The encoded `WarpSyncProof` is followed by the `FRNQ` of each fragment when any fragment has one, so a proof without them is upstream's. `verify` follows the PQ set from each fragment's `FRNQ` digest, starting from the genesis set's, and requires a valid `FRNQ` for fragments of sets in Phase 2. The justifications it hands to import include `FRNQ`. `FinalityProof` (`grandpa_proveFinality`) stays classical |
+| Persistence | `environment.rs`, `aux_schema.rs` | Phase 2: `grandpa_pq_completed_round`, the $\rho_i$ of the votes of the last completed round, rewritten when a round completes or concludes. At start it is registered with the PQ gossip engine and answers catch-ups, so voters that restart together at different rounds can still catch up. `grandpa_completed_round` stays classical |
+| Justifications | `environment::finalize_block`, `GrandpaBlockImport` | Phase 1 and above: the voter builds `PqJustification` from the pairing and stores it under `FRNQ` after `FRNK` in the finality's database commit, through `BlockImportOperation::append_justification` (new in `sc-client-api`), and names the block in `grandpa_pq_latest_justified`. Under Phase 1 the voter finalizes once the classical precommits are in, often before the last `PqVote`, so a block may get `FRNK` alone; under Phase 2 every counted precommit is paired. On import `FRNK` and `FRNQ` come together: from the block, or through `JustificationImport::import_justifications` (new in `sc-consensus`, called by the import queue with every justification of a block). A valid `FRNQ` is stored. Phase 2: a `FRNK` justification counts only with a valid `FRNQ`; a missing one is `OutdatedJustification`, so sync asks another peer without banning, an invalid one fails the import. The classical and PQ checks read the set once, so a change the voter enacts during the import does not split them. An import of a block that enacts a change returns `Ok` when the voter finalized the block during the import |
+| Finality and warp proofs | `warp_proof.rs` | The encoded `WarpSyncProof` is followed by the `FRNQ` of each fragment when any fragment has one, so a proof without them is upstream's. `verify` follows the PQ set from each fragment's `FRNQ` digest, starting from the genesis set's, and requires a valid `FRNQ` for fragments of sets in Phase 2. The justifications it hands to import include `FRNQ`. A server whose current set is in Phase 2 ends the proof at `grandpa_pq_latest_justified`, the latest set-change or justification-period block, in place of the best justification, which has no `FRNQ`; the syncing node gets the rest by block sync. `FinalityProof` (`grandpa_proveFinality`) is followed by the `FRNQ` of its block when there is one (`decode_finality_proof_with_pq`); a block of a Phase 2 current set is proven from `grandpa_pq_latest_justified` when that is at or above it |
 | Metrics | `communication/pq.rs` | `substrate_finality_grandpa_pq_votes_total{result}`: `valid`, `invalid`, `unknown_voter`. `substrate_finality_grandpa_pq_pairs_total{result}`: `paired`, `missing`, `mismatch`. `substrate_finality_grandpa_pq_failures_total{voter, reason}`, voter = authority list index, reason `invalid`, `missing`, `mismatch`. `substrate_finality_grandpa_pq_pairing_delay_seconds`: PQ vote arrival minus classical vote arrival, 0 when the PQ vote came first. `substrate_finality_grandpa_pq_global_total{kind, result}`: `commit` or `catch_up`, `valid` or `invalid` |
 
 An authority set hard fork (`AuthoritySetHardFork`) carries no `FRNQ`, so its set gets `pq: None`
-and drops to Phase 0. A hard fork under Phase 2 needs the PQ set added to `AuthoritySetHardFork`;
+and drops to Phase 0. This includes a forced change listed in `grandpaForcedChanges` (below): warp
+`verify` checks its set's fragments classical only, until the next standard change's `FRNQ`. A hard fork under Phase 2 needs the PQ set added to `AuthoritySetHardFork`;
 the operator configuring the hard fork owns that until then. The `set_id` in `PqSetChange` is not
 checked against the client's: the PQ messages sign the client's set id, and a mismatch shows only
 in reports, which key `SetIdPhase` on the runtime's.
@@ -258,7 +262,11 @@ from storing hybrid votes there, so they do not arise.
 
 Light clients and nodes without the PQ protocol (smoldot, an un-upgraded node) follow `FRNK`
 justifications in every phase. That is finality with classical security, which a CRQC forges. A
-light client gets PQ finality only by verifying `FRNQ` as well; that is not in this plan.
+light client gets PQ finality by verifying `FRNQ` as well, with
+`sp_consensus_grandpa::pq::verify_justification_for_set`, `no_std`, the check the voter and block
+import run. It gets `FRNQ` from warp proofs and `grandpa_proveFinality`, and the PQ keys and phase
+of each set from the `FRNQ` digest beside the set's change. Smoldot does none of this; changing it
+is not in this plan.
 
 ### 4.5 Equivocation reports
 
@@ -303,8 +311,10 @@ name and does nothing when the runtime has no `GrandpaPqApi`, so `sc-consensus-g
 runtime API bound. Under `Required` the voter sees only votes released by the pairing, so both
 $\rho$ are there when it detects the equivocation. Under `Shadow` the node reports classically.
 
-The weight is `pallet_grandpa`'s report plus a second membership proof and two ML-DSA-65
-verifications at 100 µs each, not benchmarked; Polymesh benchmarks it in step 9.
+The weight is `pallet_grandpa`'s report plus a second membership proof and the
+`check_pq_equivocation_proof` benchmark (`pallet_grandpa_pq`): two ed25519 and two ML-DSA-65
+verifications, 146 µs on an Apple M3 Max in the Polymesh develop runtime, which is also the
+SDK's default for `()`. The ed25519 checks are counted twice, once in `pallet_grandpa`'s report.
 
 ### 4.6 Sizes
 
@@ -391,9 +401,38 @@ PQ accounts for root and for validator stash accounts (which sign `set_keys`, pl
 precondition of Phase 2 meaning anything against a CRQC. They come from `pqc-multisignature-poc`;
 moving root to one is an operational step outside this plan.
 
-A forced change stops warp sync: `WarpSyncProof::generate` ends at one (Replan §1.7). Every
-`force_phase` therefore leaves fresh nodes full-syncing across it until warp proofs handle forced
-changes or a release pins the block in `forkBlocks`.
+A forced change breaks warp sync unless it is listed: `WarpSyncProof::generate` stops collecting
+set changes at one (Replan §1.7) and ends the proof with the latest justification, signed by the
+set after it, which the syncing node checks against the set before it. The node rejects every
+proof, stays at #0 and does not fall back (R13).
+
+- Chain spec extension `grandpaForcedChanges: [{setId, number, hash, authorities}]` (Polymesh
+  `GrandpaForcedChanges`): the new set id, the last block of the old set (the `median_last_finalized`
+  passed to `force_phase`) by number and hash, and the new set's classical authorities as
+  `[ss58, weight]`. The node passes them to `warp_proof::NetworkProvider` as `AuthoritySetHardFork`s.
+- `generate` crosses a listed forced change without a fragment. `verify`, before each fragment,
+  replaces the set with the latest listed one below the fragment that has a higher set id.
+- Both sides need the list: a serving node without it still stops at the change, a syncing node
+  without it checks the new set's fragment against the old set.
+- Gap sync after the warp imports the forced change block without a justification and records the
+  old set as ending at `median_last_finalized` (`GrandpaBlockImport::import_block`). Upstream
+  required a justification for every set change below the finalized block, which a forced change
+  never has, so gap sync stopped there and the node's sync wedged (R13).
+- A warp-synced node serves warp proofs. Upstream it answers `MissingData`: the import queue drops
+  the justifications of the fragment blocks (`verify_single_block_metered`), and gap sync skips
+  those blocks as already in chain, so the node has neither their justifications nor the set
+  changes they end. The import queue and `GrandpaBlockImport` store the fragment justifications,
+  and gap sync re-importing a fragment block records its set change (`note_gap_synced_change`).
+  This holds with or without a forced change (R13).
+- An entry with the wrong set id, block or authorities breaks warp sync for every node using the
+  spec: `verify` checks the fragments after it against the wrong set and rejects the proof
+  (`outdated justification` or `invalid signature for precommit`). The entry is read from the chain
+  after the change: the hash at `median_last_finalized`, the set id and authorities from
+  `GrandpaApi_grandpa_authorities` and `GrandpaApi_current_set_id` at a block after the change is
+  applied.
+
+After a `force_phase` the next release adds its entry; until nodes run it, fresh nodes need
+`--sync full`.
 
 ## 8. BABE override (built last)
 
@@ -419,6 +458,16 @@ exemption list is for: without it every node that full-syncs later needs the fla
 flag is the downgrade an attacker wants, who only has to make the PQ path fail and wait for
 operators to flip it. Refusing it under `Locked` is the bound; under `Required` it is an operator
 decision.
+
+The list replaces the flag rather than widening it. The flag accepts any unsealed block under
+`Required`, while an entry accepts exactly one block. An entry matches on both number and hash,
+where the hash is the block's own hash (`post_hash` at import), so a different block cannot take
+its place and the same hash at another height is not exempt
+(`exempt_blocks_are_accepted_without_a_seal_when_required`). `Extensions` is node-side chain spec
+JSON. The runtime never reads it and no block or state changes. A Polymesh release carries the list
+in the specs shipped under `src/chain_specs/`, and nodes stay on that release or a later one.
+`grandpaForcedChanges` (§7) does the same for GRANDPA: it names the forced changes from
+`force_phase` that warp sync is allowed to cross.
 
 GRANDPA has no override. BABE keeps producing blocks during a finality stall, so `force_phase` gets
 in. A node-local GRANDPA rule would also make justifications from flagged nodes fail on the others.
@@ -477,7 +526,7 @@ Polymesh, from `pqc-multisignature-poc..pqc-consensus`:
 |---|---|---|
 | SDK dependencies | [`Cargo.toml`](../../Cargo.toml) | Change: every SDK crate and the four `[patch.crates-io]` redirects to the new SDK branch, as `58e51310` did for `pqc-consensus-new`; keep the account-signature dependencies of `pqc-multisignature-poc` |
 | Runtime | [`pallets/runtime/common/src/runtime.rs`](../../pallets/runtime/common/src/runtime.rs) | Change: keep `pallet_pq_seal::Config`, `PqSealApi`, BABE report system, `AddPqSessionKeys` with the §5 layout; add `pallet_grandpa_pq`, `GrandpaPqApi`, dual ImOnline; drop `pq_grandpa_switch` and the `pq-hybrid` / `pq-fn-dsa` GRANDPA wiring |
-| Weights | [`pallets/weights/src/`](../../pallets/weights/src/) `pallet_babe.rs`, `pallet_im_online.rs`, `pallet_grandpa.rs` | Change: re-benchmark; `pallet_grandpa` returns to ed25519, plus `report_pq_equivocation` |
+| Weights | [`pallets/weights/src/`](../../pallets/weights/src/) `pallet_babe.rs`, `pallet_im_online.rs`, `pallet_grandpa.rs`, `pallet_grandpa_pq.rs` (new) | Change: re-benchmark; `pallet_grandpa` returns to ed25519, plus `report_pq_equivocation` |
 | Node | [`src/service.rs`](../../src/service.rs), [`src/chain_spec/`](../../src/chain_spec/) | Change: seal wrappers as before; register `/grandpa-pq/1`; `grpq` and `impq` dev keys |
 | Tests | [`src/pq_tests.rs`](../../src/pq_tests.rs), [`pallets/runtime/tests/src/pq_upgrade_test.rs`](../../pallets/runtime/tests/src/pq_upgrade_test.rs) | Change; `pq_grandpa_switch_test.rs` dropped |
 | `pallet_validators` identity cap | [`pallets/validators/src/lib.rs`](../../pallets/validators/src/lib.rs) | Port; 4-validator local nets need it |
@@ -519,16 +568,20 @@ SDK first. Each step ends with `SKIP_WASM_BUILD=1 cargo check -p <crate>`, with 
    is the Phase 1 milestone: rehearsals R1, R2, then the measurement R8.
 7. Phase 2: pairing for votes, commits and catch-ups, PQ persistence, `FRNQ` justifications,
    warp proofs, the `/grandpa-pq/1` notification-size test. Outside `sc-consensus-grandpa` it
-   adds `Finalizer::append_justification` (`sc-client-api`, implemented in `sc-service`) and
-   `JustificationImport::import_justifications` (`sc-consensus`, the import queue passes a block's
-   justifications together). Tests: the pairing holds a vote until paired and releases it; the
+   adds `BlockImportOperation::append_justification` (`sc-client-api`, implemented in
+   `sc-client-db` and the in-memory backend) and `JustificationImport::import_justifications`
+   (`sc-consensus`, the import queue passes a block's justifications together, and keeps those of
+   warp-synced blocks). Tests: the pairing holds a vote until paired and releases it; the
    validator against valid, invalid and malformed `PqCommit`s and an unrequested `PqCatchUp`; a
    catch-up reply from the completed round after the pairing lost it; `PqJustification` checks;
    on the test network, a `Required` set finalizes with a valid `FRNQ` beside every stored `FRNK`,
    finalizes with one voter of four without $R_i$, stalls with two, and a node that joins 10
    rounds late catches up through a `PqCatchUp`; import under `Required` refuses `FRNK` alone and
    an invalid `FRNQ`, from the block and through sync; a warp proof across a `Required` set needs
-   its `FRNQ`, and one without `FRNQ` keeps upstream's encoding; across a fork of a `Shadow` and a
+   its `FRNQ`, and one without `FRNQ` keeps upstream's encoding; a warp proof crosses a forced
+   change listed as a hard fork and stops at an unlisted one; warp sync stores the justifications
+   of its blocks, and gap sync records their set changes, forced ones at `median_last_finalized`;
+   across a fork of a `Shadow` and a
    `Required` signal, the finalized `Shadow` one is enacted and finality goes on with a voter
    without $R_i$ (R6). Rehearsal R3.
 8. Reports under Phase 2 (§4.5): `PqEquivocationProof`, `check_pq_equivocation_proof` and the two
@@ -551,8 +604,7 @@ SDK first. Each step ends with `SKIP_WASM_BUILD=1 cargo check -p <crate>`, with 
    proposer with the seal, registers `/grandpa-pq/1` and passes `GrandpaParams::pq`. Chain specs
    carry the three PQ keys; the CI and develop `local` specs gain Dave as a fourth validator, with
    the `pallet_validators` genesis cap ported. Weights: the BABE report counts the second membership
-   proof and the two PQ seal checks; the heartbeat and `report_pq_equivocation` are not
-   re-benchmarked. Tests: `AddPqSessionKeys` (`pq_upgrade_test`); on the CI `local` genesis with
+   proof and the two PQ seal checks; the heartbeat and `report_pq_equivocation` came in step 11. Tests: `AddPqSessionKeys` (`pq_upgrade_test`); on the CI `local` genesis with
    WASM (`src/pq_tests.rs`), BABE, BEEFY and GRANDPA reports by phase, both PQ key-owner proofs
    from the runtime APIs, and reports across a key rotation. Scripts: `scripts/pq-local-net.sh`,
    `pq-insert-keys.py`, `pq-session-keys.py`, `examples/pq_tx.rs`; the SDK's `pq-net.py` drives the
@@ -563,23 +615,61 @@ SDK first. Each step ends with `SKIP_WASM_BUILD=1 cargo check -p <crate>`, with 
     under `Required` with the override; a listed block accepted without a valid seal under
     `Required`, one listed under another number rejected; the extension's JSON. `pq_tx`
     `grandpa-note-stalled` and `pq-net.py grandpa-stall` came with R1. Rehearsal R4b.
+11. Release preparation. README section "Post-quantum consensus": the local net, `pq-net.py`
+    phase commands, and both recoveries. `pallet_grandpa_pq` gets the `check_pq_equivocation_proof`
+    benchmark and `WeightInfo::report_pq_equivocation` becomes a provided method over it.
+    Polymesh weights from the develop runtime with `runtime-benchmarks`, `-s 100 -r 5`, on an Apple
+    M3 Max: `pallet_grandpa_pq` (146 µs) and `pallet_im_online` (§3). The other weight files come
+    from the AMD EPYC bench host, so both need a rerun there before a release. `.metadata`
+    snapshots for `8002011` of the three chains. Clippy with the CI flags and the integration suite
+    without `revive_*` (no eth-rpc), results in §12.1.
+12. Node and runtime costs. `pallet-pq-seal` seal keys in maps by authority index. `FRNQ` in the
+    finality commit through `BlockImportOperation::append_justification`, replacing
+    `Finalizer::append_justification`. `grandpa_pq_latest_justified` in place of
+    `grandpa_pq_best_justification`, and warp proofs from a Phase 2 set ending there. Tests: a
+    smaller session set removes trailing seal keys; the database stores an appended justification
+    with the finality and refuses one for a block the operation does not finalize or of an engine
+    already there; a warp proof from a `Required` set ends at the latest PQ-justified block and
+    verifies; on the test network the pointer names the latest block stored with `FRNQ`.
+    Light clients: the `FRNQ` check as `sp_consensus_grandpa::pq::verify_justification`, which
+    the client calls with its index cache, and `verify_justification_for_set`; `FRNQ` after the
+    encoded `FinalityProof`. Test: a proof of a block of an earlier set carries that set's `FRNQ`,
+    one of the latest `Required` set comes from the latest PQ-justified block, and the proof
+    alone still decodes. `seal_key` through the compiled wasm executor
+    (`seal_key_wasm_call_time`, Apple M3 Max, median of 2,000 calls): 200 µs at $N = 4$ and
+    206 µs at $N = 100$, against 152 µs for `Core_version` in the same run. Decoding the whole
+    set added 107 to 124 µs at $N = 100$ before.
 
 ## 12. Rehearsals
 
 Polymesh `ci-runtime` from a `develop` chain unless noted, 4 validators, ML-DSA-65 and then
-FN-DSA-512. `pq-attack` builds: seal, `PqVote` and heartbeat PQ signatures replaced by garbage.
+FN-DSA-512. `pq-attack` builds: seal and `PqVote` PQ signatures with one flipped byte; heartbeat
+PQ signatures untouched. `pq-attack-heartbeat` builds (`sc-keystore`): ML-DSA-65 signatures by
+`impq` keys with one flipped byte, seals and votes untouched. Run on: where it has run (§12.1), kitchensink being the SDK `local`
+preset; Not run where it has not.
 
-| # | Run | Expect |
-|---|---|---|
-| R1 | Steps 1 to 4 of §6 | No error lines; every block sealed; counters at zero; finality 2-3 blocks behind |
-| R2 | Phase 1, one validator on `pq-attack` | Every block kept, finality unchanged, its index in all three failure counters |
-| R3 | GRANDPA Phase 2, two of four on `pq-attack` | Finality stalls; `force_phase(Shadow)` resumes it; honest builds and `set_phase(Required)` restore Phase 2; a fresh node full-syncs and checks every set |
-| R4a | BABE Phase 2, one author on `pq-attack` | Its slots lost, chain continues |
-| R4b | BABE Phase 2, all four on `pq-attack` | Halt; override; `set_phase(Shadow)`; exemption release; a fresh node without the flag syncs |
-| R5 | ImOnline Phase 2, one validator without $J_i$ | Unresponsiveness offence unless it authored |
-| R6 | Fork across a `set_phase` signal block | Both forks keep their own `PqSetChange`; the finalized one is enacted |
-| R7 | GRANDPA equivocation in Phase 2 | PQ report records an offence; classical-only report refused |
-| R8 | $N = 100$ across machines, Phases 0, 1, 2, both schemes | GRANDPA traffic, round duration, finality lag, import time; decides ML-DSA-65 vs FN-DSA-512 |
+| # | Run | Expect | Run on |
+|---|---|---|---|
+| R1 | Steps 1 to 4 of §6 | No error lines; every block sealed; counters at zero; finality 2-3 blocks behind | Polymesh |
+| R2 | Phase 1, one validator on `pq-attack` | Every block kept, finality unchanged, its index in the seal and vote failure counters | kitchensink |
+| R3 | GRANDPA Phase 2, two of four on `pq-attack` | Finality stalls; `force_phase(Shadow)` resumes it; honest builds and `set_phase(Required)` restore Phase 2; a fresh node full-syncs and checks every set | kitchensink, Polymesh |
+| R4a | BABE Phase 2, one author on `pq-attack` | Its slots lost, chain continues | kitchensink |
+| R4b | BABE Phase 2, all four on `pq-attack` | Halt; override; `set_phase(Shadow)`; exemption release; a fresh node without the flag syncs | Polymesh |
+| R5 | ImOnline Phase 2, one validator without $J_i$ | Unresponsiveness offence unless it authored | Polymesh |
+| R6 | Fork across a `set_phase` signal block | Both forks keep their own `PqSetChange`; the finalized one is enacted | Test network, Polymesh |
+| R7 | GRANDPA equivocation in Phase 2 | PQ report records an offence; classical-only report refused | kitchensink; forged reports on Polymesh |
+| R8 | $N = 100$ across machines, Phases 0, 1, 2, both schemes | GRANDPA traffic, round duration, finality lag, import time; decides ML-DSA-65 vs FN-DSA-512 | Not run |
+| R9 | BABE and GRANDPA Phase 2, all four on `pq-attack` | Halt and stall; override restart resumes blocks; `force_phase(Shadow)` resumes finality; `set_phase(Shadow)`; exemption release; a fresh node without the flag full-syncs; honest builds and both `set_phase(Required)` restore Phase 2 | Polymesh |
+| R10 | GRANDPA Phase 2, one of four on `pq-attack` | Finality continues on 3 of 4; its index in the vote failure counters | Polymesh |
+| R11 | ImOnline Phase 2, validators on `pq-attack-heartbeat` | Heartbeats refused; unresponsiveness offence unless it authored | Polymesh |
+| R12 | BABE Phase 2, one author on `pq-attack` until its peers drop it, then on the honest build | It reconnects, imports the chain and authors again; time to rejoin with and without a restart | Polymesh |
+| R13 | Warp sync of a fresh node across a `force_phase`, and across a standard change to `Required` | Fails at an unlisted forced change (§7); completes across one listed in `grandpaForcedChanges` on the serving and syncing nodes, and across the `Required` set, checking its PQ justification; a warp-synced, gap-synced node serves warp proofs across both | Polymesh |
+| R14 | §6 steps 1 to 6 on a fork of testnet state, its validator count and real stake | As R1; `AddPqSessionKeys` and the first rotations within block weight | Not run |
+| R15 | BABE Phase 2 with one validator's seal key missing (`--no-pq-seal`) | Its slots empty, chain continues; `set_keys` makes it author again two sessions later | Polymesh |
+
+R8 needs $N = 100$ validators on separate machines. R14 needs a `try-runtime` feature in the
+runtimes and the `try-runtime` CLI for `AddPqSessionKeys` on testnet state, or a forked testnet
+chain with its validators for the rest of §6.
 
 ### 12.1 Results
 
@@ -659,8 +749,8 @@ Step 7 run, R3: one fresh chain, Alice and Bob on the step 7 node, Charlie and D
   finalized head (#126 at #129), across the forced change and the `Required` sets' justifications.
 - No warnings or errors on any of the seven logs, the attack builds' included.
 
-R6 runs on the test network (`phase_of_the_finalized_fork_decides_how_votes_count`), not live: a
-local net does not fork across a chosen block.
+R6 runs on the test network (`phase_of_the_finalized_fork_decides_how_votes_count`), and live on
+Polymesh by partitioning the net (below).
 
 Step 8 run, R7: one fresh chain, all four on the step 8 node, BABE `Off`.
 
@@ -756,6 +846,175 @@ Sessions are one minute.
   a restart: their GRANDPA voters never started, finality stayed at #0, block production backed
   off, and the offence counts of that run mean nothing.
 
+R10 then R3 on Polymesh: the `ci-runtime` `local` chain on the step 10 node and its `pq-attack`
+build, BABE `Off`. GRANDPA voter indices 0 and 2 are Charlie and Dave.
+
+- R10, Dave alone on `pq-attack`. `grandpa-phase required` enacted set 1 in `Required` by #25.
+  90 s later finality was 3 behind (#53 at #56) on 3 of 4 voters. Each honest node counted 125
+  `invalid` and 118 `missing` under `voter="2"` only, 250 valid PQ votes all paired, and 9 or 10
+  invalid `PqCommit`s (Dave's); Dave counted 375 valid.
+- R3, the same database restarted with Charlie and Dave on `pq-attack`. Finality stayed at #53:
+  90 s later the head was #93. `grandpa-force-phase shadow 5 53` resumed it, #113 at #115 45 s
+  later, set 2 in `Shadow`. Alice and Bob counted `invalid` under voters 0 and 2 only, each attack
+  node under the other only.
+- All four restarted on the step 10 node, `grandpa-phase required`: set 5 in `Required`, finality
+  3 behind (#184 at #187).
+- Eve, a fresh non-validator with `--sync full`, reached the validators' finalized head (#206 at
+  #209) and set 4 in 45 s, across the forced change. #163, the first block finalized by a
+  `Required` set, holds `FRNK` (442 B) and `FRNQ` (9,928 B) on Alice and on Eve.
+- No warnings or errors on the nine logs, the attack builds' included.
+
+R9 on Polymesh: the `ci-runtime` `local` chain, all four validators on the step 10 `pq-attack`
+build.
+
+- `grandpa-phase required` at #11 enacted set 1 in `Required`, and finality stopped at #12.
+  `phase required` then halted blocks: 90 s later every node was on its own block, heads #22 to
+  #25, rejecting the others' (`invalid PQ seal`).
+- All four restarted with `--pq-seal-override`: 45 s later one chain, head #44, every block
+  sealed and accepted under the override, finality still at #12.
+- `grandpa-force-phase shadow 5 12`: finality resumed, #61 at #64 40 s later, set 2 in `Shadow`.
+- `phase shadow`: finality 3 behind (#81 at #84).
+- The release spec lists the 43 blocks of Alice's best chain whose parent has seal phase
+  `Required`, #23 to #65. Fresh node Eve, honest build, no flag, built-in spec, `--sync full`:
+  stopped at #22, rejecting #23 with `invalid PQ seal`. Fresh node Ferdie, the same with the
+  release spec: at the validators' head 60 s later (#115, finalized #112), across the exempt
+  blocks and the forced change.
+- The validators restarted on the honest build with the release spec and no flag; `grandpa-phase
+  required` and `phase required`: set 5 in `Required`, every block sealed, finality 3 behind
+  (#179 at #182), Ferdie following. Each node counted 1 to 3 `missing` per voter and nothing
+  invalid.
+- No warnings or errors other than the seal lines.
+
+With both engines down the order is the override restart first, as `force_phase` needs a block
+to carry it, then `force_phase`, then `set_phase(Shadow)` for BABE.
+
+R15 on Polymesh: the `ci-runtime` `local` chain on the step 10 node, Dave started without his PQ
+seal key (`--skip-keys dave=pqsl`); his on-chain seal key stays the genesis one. Dave is BABE
+authority index 2.
+
+- `Off`: authors 0, 1, 2 and 3 over 20 blocks.
+- `phase required`: over 30 blocks authors 0, 1 and 3 only, every block sealed, finality 3 behind
+  (#65 at #68). Dave's node logged `Proposing failed: .. Failed to sign: seal key .. not in the
+  keystore` 12 times and authored nothing, so it stayed connected.
+- `rotate` for Dave alone (`author_rotateKeysWithOwner`, `set_keys`): two sessions later authors
+  0 to 3 over 30 blocks (Dave 8), finality 3 behind (#150 at #153), GRANDPA at set 3 after the
+  key change.
+- No warnings or errors.
+
+R12 on Polymesh: the `ci-runtime` `local` chain, Dave (BABE index 2) on the step 10 `pq-attack`
+build, the others on the step 10 node, GRANDPA `Off`. Peers from `system_health`.
+
+- `phase required` at #15: within 10 s Dave had 0 peers (Alice 2) and stopped at #16, after his
+  node logged `Same block request multiple times. Banned, disconnecting` 3 times. Alice logged
+  `invalid PQ seal` for his blocks.
+- Without a restart, `phase shadow`: Dave stayed at 0 peers for 57 s, then had all 3 back and
+  Alice's head at 62 s, and his first block on Alice's chain at 73 s.
+- `phase required` again: 0 peers within 10 s. Dave alone restarted on the step 10 node: 3 peers
+  and Alice's head within 1 s, his first block on Alice's chain at 47 s, every block sealed,
+  finality 3 behind (#75 at #78).
+- No warnings or errors.
+
+So the fix for a bad seal build is a restart on a good one, and a validator left running reconnects
+by itself only once the phase is lowered and the bans expire, about a minute here.
+
+R13 on Polymesh: three fresh `ci-runtime` `local` chains on the step 10 node, a fresh node Eve
+with `--sync warp` (debug logs for `sync` and `grandpa` in the split runs).
+
+- Control: after `grandpa-phase shadow` (a standard change), Ferdie warp-synced to the head in
+  under 60 s (`Warp sync is complete`, then state sync and block sync).
+- `grandpa-force-phase off` then `grandpa-phase required`: Eve stayed at #0 for 120 s, logging
+  `Warping, 0 eras synced`.
+- Forced change only (`grandpa-force-phase shadow`): Eve stayed at #0 for 90 s and logged `Bad warp
+  proof response: bad justification for header: invalid signature for precommit in grandpa
+  justification` 8 times, once per proof from each of her 3 peers and the retries.
+- Standard change to `Required` only: Eve logged `Verified complete proof`, then imported the
+  target block's state and reached the validators' head (#85, finalized #83) and set 1 in 90 s.
+- No warnings or errors on the validators.
+
+R13 with `grandpaForcedChanges`, on a node with the list: `grandpa-force-phase shadow 5 8` (set 1
+at #8, forced change at #11), then `grandpa-phase required` (set 2, `Required`). The release spec
+is `build-spec --chain local --raw` plus one entry, set 1 at #8 with the four authorities from
+`GrandpaApi_grandpa_authorities`.
+
+- Validators without the list: Eve (built-in spec) and Ferdie (release spec) stayed at #0, each
+  logging `invalid signature for precommit` per proof.
+- Validators restarted on the release spec: Ferdie then completed warp sync, as did a new node
+  Gina (release spec), each logging `Verified complete proof` and importing the fragments #42 and
+  #91 and the target #113. A new node Hal (built-in spec) stayed at #0 and banned peers for
+  `Bad warp proof`.
+- First run, before the gap sync change: Ferdie and Gina failed to import #11, `Justification
+  required when importing an old block with authority set change` (9 times each), gap sync stayed
+  at #10, Ferdie's head stopped 22 blocks behind, Gina's finality 37 behind.
+- With the change: gap sync completed and both were `Idle` at the validators' head within 2
+  minutes, finality 3 behind (#172 at #175), set 3. No import errors.
+- A gossiped commit for #86, the first block of set 3, raced its justification import on Gina:
+  the classical check passed against set 2, the PQ check then read set 3 and failed, and sync asked
+  again. With one read of the set the race reached `assert!(!enacts_change)` after `finalize_block`
+  returned `Ok` from its re-finalize path, and Gina panicked. With the assert relaxed (§4.4
+  Justifications) Hana and Iris logged `Re-finalized block #ID (85)` once each and carried on.
+
+R13 serving: the release spec run above, then three fresh nodes Gina, Hana and Iris (release spec)
+warp-synced from the validators and gap-synced #1 to #82. The validators then stopped, and a new
+node Ivy (release spec, bootnodes Gina, Hana and Iris) warp-synced from those three alone. Warp
+sync needs 3 peers (`MIN_PEERS_TO_START_WARP_SYNC`), and a non-validator listens on `/ws` only, so
+the bootnode addresses end in `/ws/p2p/<id>`. A control run did the same with `grandpa-phase
+shadow` in place of `force_phase` and no entry.
+
+- Before the serving change: in both runs the three servers answered every request with `Missing
+  required data to be able to answer request` and Ivy stayed at #0 with 3 peers. In the forced run
+  with gap sync recording the fragment's set change, the servers had the set changes `[(0, 8),
+  (1, 41), (2, 84), (3, 143)]` and no justification at #41, the fragment block.
+- With it: Ivy logged `Verified complete proof` in both runs, gap-synced, and was `Idle` at the
+  servers' head 90 s after it started, finality 2 behind (#171 at #173) forced, 3 behind control.
+- A first control run wrote an entry, set 1 at #7, for a chain with no forced change, and every
+  syncing node rejected every proof with `outdated justification`.
+
+R6 live on Polymesh: the `ci-runtime` `local` chain on the step 10 node, fixed node keys.
+
+- Connected to #12, finalized #9. Restarted as two partitions, Alice and Bob, Charlie and Dave,
+  each with `--reserved-only` and the other as its one reserved peer: both kept authoring and
+  neither finalized past #9.
+- Root's `grandpa-phase shadow` through Alice and `grandpa-phase required` through Charlie: #19 on
+  each fork, different hashes, carries its own `FRNQ` (7,825 B). 70 s after the split the heads
+  were #34 (Alice's fork) and #29 (Charlie's).
+- Restarted connected: every node reorged to Charlie's fork, which BABE preferred though shorter,
+  and finalized it (#54 at #56 60 s later). Every node logged `Set 1 has post-quantum keys in phase
+  Required`; Alice's `Shadow` signal was not enacted anywhere. The next standard change gave set 2,
+  still `Required`, finality 2 behind (#69 at #71).
+- No warnings or errors on the eight logs.
+
+R11 on Polymesh: the `ci-runtime` `local` chain, Charlie and Dave on the step 10 node built with
+`pq-attack-heartbeat`, Dave without his BABE key, so Dave never authors (keys inserted and the
+nodes restarted on a fresh chain, as in R5). Sessions are one minute.
+
+- `Off`, sessions 0 to 2: no unresponsiveness offence.
+- `phase shadow`, sessions 2 to 4: Charlie's and Dave's heartbeats accepted, the checking nodes
+  logging `Accepting heartbeat of authority .. in phase Shadow: invalid PQ signature`; no offence.
+- `phase required` in session 4: the pool refused Dave's heartbeats, which his node kept resending
+  (13 `Reporting im-online` lines). `im-online:offlin` offences for Dave in sessions 5 and 6, none
+  for Charlie, whose authored blocks count as online. Every block sealed, finality 3 behind (#193
+  at #196).
+- No warnings or errors.
+
+Step 11 checks on Polymesh:
+
+- Clippy with the CI flags (`-A clippy::all -W clippy::complexity -W clippy::perf`), root
+  workspace and the SDK crates this branch changes: no warning on a line the branch adds, after
+  four SDK fixes. With `-D warnings` the root workspace stops on code from develop
+  (`native-crypto/src/lib.rs` a same-type cast, `worker/src/cache/modules.rs` a `&Box`), and the
+  local SDK path patch turns the SDK's own warnings into errors, so `-D warnings` goes through the
+  clippy arguments.
+- `.metadata/polymesh_{dev,testnet,mainnet}/8002011.meta`, from the plain release node on
+  `--chain dev`, `testnet-dev` and `mainnet-dev`. Against `8002000`: `PqSeal` (24) and `GrandpaPq`
+  (45) added; Babe, Session, Historical and ImOnline changed by this plan; Identity and
+  ConfidentialAssets by the account-signature base; Balances `RuntimeHoldReason` loses variants,
+  from the SDK base.
+- Integration suite on the `ci-runtime` node (`--bob --dev`): 146 run, 144 passed, 3 skipped. The
+  2 failures, `multisig_permissions::ms_eth_wallet_signer` and
+  `relayer::relayer_eth_account_subsidy`, call eth-rpc on `:8545`, not running (no Docker), as are
+  the `revive_*` binaries. `tests/pq_signing.rs`, from the base, compiles after two fixes
+  (ambiguous `from_string`, `AccountId` against `AccountId32`) and passes 5 of 5.
+
 ## 13. Open risks
 
 - Runtime-side PQ checks go through host functions: heartbeats in Phase 2, `set_keys` proofs of
@@ -766,23 +1025,27 @@ Sessions are one minute.
 - `PendingChange` and `AuthoritySet` gain a field, the main upstream rebase conflict in this plan.
 - The warp proof format changes for Phase 2 sets, so warp sync between nodes with and without the
   change fails for those sets.
-- Every `force_phase` stops warp sync at that block (§7).
-- Light clients follow classical finality only (§4.4).
+- After a `force_phase`, warp sync fails for fresh nodes until a release lists it in
+  `grandpaForcedChanges` and serving nodes run that release (§7, R13). A wrong entry breaks warp
+  sync for every node on that release.
+- Serving warp proofs from a warp-synced node needs the import queue change in `sc-consensus`, an
+  upstream crate outside GRANDPA (§7).
+- Smoldot follows classical finality only (§4.4). The in-repo pieces a light client needs exist;
+  smoldot is a separate project.
 - GRANDPA traffic at $N = 100$ across machines is unmeasured. At $N = 16$ on one machine the hybrid
   sent 886 KB/s against 24.3 KB/s classical, and it grows faster than $N$ (plan §0.11).
-- `pallet_pq_seal::seal_key` decodes the whole key set on every call (plan §0.11, carried over).
-- The `grandpa_pq_completed_round` and `grandpa_pq_best_justification` aux keys are new node state
-  that upstream pruning does not know. The best one is rewritten at each finalized block, 221,705
-  B at $N = 100$ (computed) against 8,891 B for `grandpa_best_justification`.
-- `FRNQ` is appended in a second database write after the finality write. A node that stops in
-  between keeps `FRNK` alone for that block, which Phase 2 peers then ask of another node.
-- Upstream changes outside GRANDPA, each a rebase conflict: `Finalizer` gains a required method,
-  `JustificationImport` a provided one, and the basic import queue passes a block's justifications
-  in one message, so sync gets one result per block in place of one per engine.
+- `grandpa_pq_completed_round` is rewritten at each completed round under Phase 2, about $2N$
+  ML-DSA-65 signatures, 661,800 B at $N = 100$ (computed) against the classical votes in
+  `grandpa_completed_round`. It is one key, so it does not grow.
+- A warp proof from a server in a Phase 2 set ends up to one justification period, 512 blocks on
+  Polymesh, behind its best finalized block.
+- Upstream changes outside GRANDPA, each a rebase conflict: `BlockImportOperation` gains a
+  required method, `JustificationImport` a provided one, and the basic import queue passes a
+  block's justifications in one message, so sync gets one result per block in place of one per
+  engine.
 - A node with `GrandpaParams::pq` = `None` in a Phase 2 set votes and follows commits classically,
   so its votes do not count elsewhere and it finalizes on classical commits. Its block import
   still requires `FRNQ`.
-- `report_pq_equivocation` weighs an estimate (§4.5) until it is benchmarked.
 - The node calls `GrandpaPqApi`'s report methods by name. A runtime whose `GrandpaPqApi` predates
   them fails the call, so the equivocation goes unreported with a warning.
 - A node with `GrandpaParams::pq` = `None` holds no $\rho$, so under Phase 2 it reports nothing.
